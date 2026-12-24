@@ -149,6 +149,14 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         }
     }
 
+    /// <summary>The command that the words ask for, or null. Runs nothing.</summary>
+    public GameCommand? CommandIn(string words)
+    {
+        var names = PlatformCommands.Names(Game);
+        var commands = Commands;
+        return Speech.SaysMissed(words) ? null : Speech.Readings(words, names).Select(r => PhraseMatcher.Match(r, names, commands)).FirstOrDefault(c => c is not null);
+    }
+
     /// <summary>
     /// Runs the command, or answers the question, in the words. In-app listening calls this. People word things in their
     /// own way, so each step tries every reading of the sentence.
@@ -157,11 +165,8 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     {
         var names = PlatformCommands.Names(Game);
         var readings = Speech.Readings(words, names);
-        foreach (var reading in Speech.SaysMissed(words) ? [] : readings)
-        {
-            if (PhraseMatcher.Match(reading, names, Commands) is { } command)
-                return await RunAsync(command.Id);
-        }
+        if (CommandIn(words) is { } command)
+            return await RunAsync(command.Id);
 
         if (Asking is not null && Speech.YesOrNo(words) is { } yes)
             return await RunAsync(yes ? PlatformCommands.Yes.Id : PlatformCommands.No.Id);

@@ -544,6 +544,11 @@ public class WaysToSayItTests
     [InlineData("start from scratch", "tambola", "reset")]
     [InlineData("I am done playing", "tambola", "exit")]
     [InlineData("take me back to the home screen", "tambola", "exit")]
+    [InlineData("time for the next round", "score-board", "next-round")]
+    [InlineData("round over", "score-board", "next-round")]
+    [InlineData("this round is over", "score-board", "next-round")]
+    [InlineData("finish this round", "score-board", "next-round")]
+    [InlineData("end round", "score-board", "next-round")]
     [InlineData("start round 3", "score-board", "next-round")]
     [InlineData("on to round three", "score-board", "next-round")]
     [InlineData("round 3", "score-board", "next-round")]
@@ -584,6 +589,23 @@ public class WaysToSayItTests
     [InlineData("round 1 Prasun 1 Seema 0 Manish 8", "Prasun 1,3;Seema 0,;Manish 8,6")]
     [InlineData("5 for Prasun, 6 for Seema and nothing for Manish", "Prasun 5,5;Seema 2,6;Manish 4,0")]
     [InlineData("in round two Prasun scored minus 2 and Seema scored 10", "Prasun 5,-2;Seema 2,10;Manish 4,6")]
+    [InlineData("Raj is also playing", "+Raj")]
+    [InlineData("Raj will play", "+Raj")]
+    [InlineData("Raj will join us", "+Raj")]
+    [InlineData("let Raj play", "+Raj")]
+    [InlineData("Can Raj join us please", "+Raj")]
+    [InlineData("Seema has left", "-Seema")]
+    [InlineData("Seema quit", "-Seema")]
+    [InlineData("Seema is out of the game", "-Seema")]
+    [InlineData("everyone gets 5", "Prasun 5,5;Seema 2,5;Manish 4,5")]
+    [InlineData("everybody got 5 points", "Prasun 5,5;Seema 2,5;Manish 4,5")]
+    [InlineData("all players get 5", "Prasun 5,5;Seema 2,5;Manish 4,5")]
+    [InlineData("5 for everyone", "Prasun 5,5;Seema 2,5;Manish 4,5")]
+    [InlineData("everyone got 3 in round 1", "Prasun 3,3;Seema 3,;Manish 3,6")]
+    [InlineData("Seema and Prasun got 5 each", "Prasun 5,5;Seema 2,5;Manish 4,6")]
+    [InlineData("Seema and Prasun both got 5", "Prasun 5,5;Seema 2,5;Manish 4,6")]
+    [InlineData("Prasoon 6", "Prasun 5,6")]
+    [InlineData("Seema 5, Seema 5", "Seema 2,5")]
     public async Task Score_board_more_changes(string said, string expected)
     {
         var host = await Playing("score-board", "2\nPrasun|5,3\nSeema|2,\nManish|4,6");
@@ -604,6 +626,29 @@ public class WaysToSayItTests
     }
 
     [Theory]
+    [InlineData("rename Seema to Sima")]
+    [InlineData("change Seema's name to Sima")]
+    [InlineData("change the name of Seema to Sima")]
+    [InlineData("Seema's name is Sima")]
+    public async Task Score_board_renames(string said)
+    {
+        var host = await Playing("score-board", "2\nPrasun|5,3\nSeema|2,");
+        await host.HearAsync(said);
+        Assert.Equal([2, null], Board(host).Named("Sima")!.Scores);
+        Assert.Null(Board(host).Named("Seema"));
+    }
+
+    [Fact]
+    public async Task Score_board_adds_several_players_and_removes_this_round()
+    {
+        var host = await Playing("score-board", "2\nPrasun|5,3\nSeema|2,");
+        await host.HearAsync("add Raj, Asha and Ben");
+        Assert.Equal(["Prasun", "Seema", "Raj", "Asha", "Ben"], Board(host).Players.Select(p => p.Name));
+        await host.HearAsync("cancel this round");
+        Assert.Equal(1, Board(host).Rounds);
+    }
+
+    [Theory]
     [InlineData("who's the champion", "Manish is winning, with 10 points.")]
     [InlineData("who is losing badly", "Seema is last, with 2 points. Go, Seema, go!")]
     [InlineData("how much did Manish score last round", "Manish scored 6 in round 2.")]
@@ -613,12 +658,21 @@ public class WaysToSayItTests
     [InlineData("tell me how much Manish has", "Manish scored 10.")]
     [InlineData("how did everyone do in round 2", "Round 2. Manish, 6. Prasun, 3.")]
     [InlineData("what's Manish on", "Manish scored 10.")]
+    [InlineData("announce the winner", "Manish is winning, with 10 points.")]
+    [InlineData("Hey Score Board, announce the winners till now", "Manish is winning, with 10 points.")]
+    [InlineData("are there any winners", "Manish is winning, with 10 points.")]
+    [InlineData("declare the winner", "Manish is winning, with 10 points.")]
+    [InlineData("who hasn't scored yet", "Seema has no score in round 2 yet.")]
+    [InlineData("who is left in this round", "Seema has no score in round 2 yet.")]
+    [InlineData("who hasn't scored in round 1", "Everybody has a score in round 1.")]
     public async Task Score_board_more_questions(string said, string answer) =>
         Assert.Equal(answer, await Answer(said, "score-board", "2\nPrasun|5,3\nSeema|2,\nManish|4,6"));
 
     [Theory]
     [InlineData("where do we stand")]
     [InlineData("show me the leaderboard")]
+    [InlineData("the score")]
+    [InlineData("rankings")]
     public async Task Everyones_score(string said) =>
         Assert.StartsWith("After 2 rounds.", await Answer(said, "score-board", "2\nPrasun|5,3\nSeema|2,\nManish|4,6"));
 
@@ -635,7 +689,7 @@ public class WaysToSayItTests
             "Prasun will be back in 5 minutes", "Seema go next", "who is hungry", "add more ice", "add sugar", "put it in", "put milk in", "remove your shoes",
             "Manish turned 30", "one more round of drinks", "call Manish at 5", "Prasun don't cheat", "take Seema home", "Seema left her phone", "she is joining",
             "he wants to play", "Everyone is joining", "Seema and Manish have 2 kids", "Prasun is 40 and Seema is 38", "go on", "keep going", "I am leaving",
-            "tell everyone dinner is ready", "round of applause", "I didn't hear the next question", "I missed the next round", "number", "Prasun and Seema are number 1",
+            "tell everyone dinner is ready", "everyone wants 5", "everybody have 2 samosas", "all 5 of us are here", "both of you come here", "can you join", "let me play", "the music will play", "my name is Raj", "Raj will play cricket", "who left", "who left the door open", "any biscuits left", "the winner takes it all", "add salt and pepper", "round of applause", "I didn't hear the next question", "I missed the next round", "number", "Prasun and Seema are number 1",
         ])
         {
             var host = await Playing(game, state);

@@ -99,6 +99,98 @@ public class VoiceControlTests
     }
 
     [Fact]
+    public async Task Two_wordings_of_one_command_that_arrive_together_run_once()
+    {
+        await StartAsync();
+        await _voice.SetAsync(true);
+        var heard = SayTogether("next number", "pick next");
+        _announcer.Finish();
+        await heard.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("1 of 90 picked", _host.Session!.Summary);
+    }
+
+    [Fact]
+    public async Task Different_sentences_that_arrive_together_each_get_their_reply()
+    {
+        await StartAsync();
+        await _voice.SetAsync(true);
+        var before = _announcer.Spoken.Count;
+        var heard = SayTogether("next number", "what was the last number", "next number", "exit");
+
+        Assert.Equal(before + 1, _announcer.Spoken.Count);
+        _announcer.Finish();
+        await UntilSpoken(before + 2);
+        Assert.Null(_host.Asking);
+        _announcer.Finish();
+        await UntilSpoken(before + 3);
+        await heard.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(PlatformCommands.Exit, _host.Asking);
+        Assert.Equal("1 of 90 picked", _host.Session!.Summary);
+    }
+
+    [Fact]
+    public async Task Two_questions_that_arrive_together_are_both_answered()
+    {
+        await StartAsync();
+        await _host.RunAsync("pick-next");
+        _announcer.Finish();
+        await _voice.SetAsync(true);
+        var before = _announcer.Spoken.Count;
+        var first = _microphone.Say("what was the last number");
+        var second = _microphone.Say("how many numbers are left");
+        Assert.Equal(before + 1, _announcer.Spoken.Count);
+        _announcer.Finish();
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(5));
+        await UntilSpoken(before + 2);
+        Assert.Contains("89", _announcer.Spoken[^1]);
+    }
+
+    [Fact]
+    public async Task Words_that_arrive_while_the_app_speaks_are_ignored()
+    {
+        await StartAsync();
+        await _voice.SetAsync(true);
+        await _microphone.Say("next number");
+        await Task.Delay(400);
+        await _microphone.Say("exit");
+        _announcer.Finish();
+        Assert.Null(_host.Asking);
+    }
+
+    [Fact]
+    public async Task Turning_listening_off_drops_what_is_waiting()
+    {
+        await StartAsync();
+        await _voice.SetAsync(true);
+        var heard = SayTogether("next number", "exit");
+        await _voice.SetAsync(false);
+        await heard.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Null(_host.Asking);
+    }
+
+    [Fact]
+    public async Task Stop_in_a_pause_does_not_wait_behind_other_words()
+    {
+        _host.Muted = true;
+        await StartAsync();
+        for (var i = 0; i < 25; i++)
+            await _host.RunAsync("pick-next");
+        _host.Muted = false;
+        await _voice.SetAsync(true);
+
+        var heard = SayTogether("next number", "say all numbers", "exit");
+        _announcer.Finish();
+        await UntilSpoken(2);
+        Assert.True(_host.IsReading);
+        _announcer.Finish();
+        await _microphone.Say("stop");
+        await heard.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(_host.IsReading);
+        Assert.Equal("Okay.", _announcer.Spoken[^1]);
+        Assert.Null(_host.Asking);
+    }
+
+    [Fact]
     public async Task Says_when_the_device_makes_no_sound()
     {
         await StartAsync();
@@ -266,6 +358,23 @@ public class VoiceControlTests
         Assert.True(_host.IsSpeaking);
         await _voice.DictateAsync(new(canceled: true));
         Assert.False(_host.IsSpeaking);
+    }
+
+    /// <summary>Saving takes a moment, so the later sentences arrive while the first is being handled.</summary>
+    private Task SayTogether(params string[] sentences)
+    {
+        var saving = _store.Saving = new();
+        var heard = sentences.Select(s => _microphone.Say(s)).ToArray();
+        _store.Saving = null;
+        saving.SetResult();
+        return Task.WhenAll(heard);
+    }
+
+    private async Task UntilSpoken(int count)
+    {
+        for (var i = 0; i < 100 && _announcer.Spoken.Count < count; i++)
+            await Task.Delay(20);
+        Assert.Equal(count, _announcer.Spoken.Count);
     }
 
     private async Task StartAsync()

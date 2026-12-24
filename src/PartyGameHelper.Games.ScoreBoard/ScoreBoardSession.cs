@@ -23,6 +23,7 @@ public sealed class ScoreBoardSession : IGameSession
     [
         "next round", "add round", "add a round", "add next round", "new round", "start next round", "start the next round", "go to next round",
         .. Speech.Phrases("start|begin|add|open|create|play|have|go_to|move_to|move_on_to|make|- next|new|another|one_more|a round"),
+        .. Speech.Phrases("end|finish|close round"), .. Speech.Phrases("round is|- over|finished|done|complete"), .. Speech.Phrases("time|ready for next round"),
     ], Icon: "M5 4.5v15L15.5 12zM19 4.5v15");
 
     public static readonly GameCommand Undo = new("undo", "Undo",

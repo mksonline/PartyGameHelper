@@ -66,7 +66,23 @@ public static partial class Speech
         }
 
         readings.Add(plain);
+        if (Once(plain) is { } once)
+            readings.Add(once);
         return [.. readings.Where(r => r.Any(char.IsLetterOrDigit)).Distinct()];
+    }
+
+    /// <summary>"Seema 5, Seema 5" is said twice to be sure, and means it once.</summary>
+    private static string? Once(string sentence)
+    {
+        var words = sentence.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var plain = words.Select(w => w.Trim(',', '.', '!', '?', ';').ToLowerInvariant()).ToArray();
+        for (var length = 2; length <= words.Length / 2; length++)
+        {
+            if (words.Length % length == 0 && plain.Where((w, i) => w != plain[i % length]).FirstOrDefault() is null)
+                return Trim(string.Join(' ', words[..length]));
+        }
+
+        return null;
     }
 
     private static string Trim(string sentence)

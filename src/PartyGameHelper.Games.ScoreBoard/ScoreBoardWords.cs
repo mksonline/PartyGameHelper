@@ -58,6 +58,13 @@ public static partial class ScoreBoardWords
         if (Joining().Match(sentence) is { Success: true } joins && !joins.Groups["name"].Value.Split(' ').Any(w => NotAName.Contains(w.ToLowerInvariant())))
             return board.AddPlayer(joins.Groups["name"].Value);
 
+        if (LetPlay().Match(sentence) is { Success: true } lets && !NotAName.Contains(lets.Groups["name"].Value.ToLowerInvariant()))
+            return board.AddPlayer(lets.Groups["name"].Value);
+        if (SeveralNames().IsMatch(sentence))
+            return Add(sentence[(sentence.IndexOf(' ') + 1)..], board);
+        if (Renaming().Match(sentence) is { Success: true } renames && FindPlayer(Split(renames.Groups["old"].Value), board, wholeSentence: true) is { } misnamed)
+            return board.RenamePlayer(misnamed.Player.Name, renames.Groups["name"].Value);
+
         sentence = NewPlayer().Replace(ToTheGame().Replace(sentence, "add player ${name}"), "add player ");
         var words = Split(sentence);
 
@@ -76,14 +83,14 @@ public static partial class ScoreBoardWords
 
         // "Take Seema out" and "remove Seema from the game"
         var takesOut = words.Length > 2 && words[0] is "take" or "kick" or "throw" && words.Skip(1).Take(words.Length - 1).Any(w => w is "out" or "off");
-        if (takesOut || (words.Length > 1 && Removing.Contains(words[0])))
+        if (takesOut || (words.Length > 1 && (Removing.Contains(words[0]) || (words[0] == "cancel" && Round.Contains(words[^1])))))
         {
             var rest = words[1..].Where(w => w is not "the" && !(takesOut && w is "out" or "off")).ToArray();
             if (takesOut && rest is [_, .., "game" or "board" or "list" or "team"])
                 rest = rest[..^1];
             if (rest is [_, .., "from" or "of", "game" or "board" or "list" or "scoreboard" or "players" or "team"])
                 rest = rest[..^2];
-            if (rest is ["last" or "latest", var round] && Round.Contains(round))
+            if (rest is ["last" or "latest" or "this" or "current", var round] && Round.Contains(round))
                 return board.RemoveLastRound() ?? "Round 1 has to stay.";
             if (rest is [var which, _, ..] && Round.Contains(which) && Number(rest, 1) is { } wanted && wanted.Next == rest.Length)
                 return wanted.Value == board.Rounds && board.RemoveLastRound() is { } removed
@@ -106,7 +113,7 @@ public static partial class ScoreBoardWords
             return filled;
 
         return FindPlayer(words, board) is { } found && Score(words[found.Length..], found.Player, board) is { } scored ? scored
-            : ScoreInAnyOrder(words, board) ?? ManyScores(words, board);
+            : ScoreInAnyOrder(words, board) ?? SameForMany(words, board) ?? ManyScores(words, board);
     }
 
     /// <summary>Lower-case words. "Prasun's" becomes "prasun", and "-5" becomes "minus 5".</summary>
@@ -142,12 +149,19 @@ public static partial class ScoreBoardWords
                 return (exact, length);
         }
 
-        foreach (var length in lengths)
+        // The same sound first. Otherwise the 6 of "Prasoon 6" could pass for one wrong letter in a longer name.
+        foreach (var alike in new Func<string, string, bool>[] { (name, said) => name == said && name.Length > 1, SoundsAlike })
         {
-            var said = Sound(string.Concat(words[..length]));
-            var alike = board.Players.Where(p => SoundsAlike(Sound(string.Concat(Split(p.Name))), said)).Take(2).ToArray();
-            if (alike.Length == 1)
-                return (alike[0], length);
+            foreach (var length in lengths)
+            {
+                if (alike == SoundsAlike && words[1..length].Any(w => Number([w], 0) is not null))
+                    continue;
+
+                var said = Sound(string.Concat(words[..length]));
+                var those = board.Players.Where(p => alike(Sound(string.Concat(Split(p.Name))), said)).Take(2).ToArray();
+                if (those.Length == 1)
+                    return (those[0], length);
+            }
         }
 
         return null;
@@ -173,14 +187,27 @@ public static partial class ScoreBoardWords
     private static readonly HashSet<string> NotAName =
         ["i", "he", "she", "it", "they", "we", "you", "who", "whos", "this", "that", "the", "a", "my", "your", "our", "his", "her", "their", "everyone", "everybody", "nobody", "somebody", "someone", "anyone", "anybody", "one", "no", "if", "when", "maybe", "and"];
 
-    [GeneratedRegex(@"^\W*(?<name>[^\W\d]+(?: (?!is\b|also\b)[^\W\d]+)?)\s+(?:(?:is|also|too)\s+)*(?:joining|playing\s+too|joins|wants\s+to\s+(?:play|join))(?:\s+(?:us|too|as\s+well|in|the\s+game|now))*\W*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^\W*(?<name>[^\W\d]+(?: (?!is\b|also\b)[^\W\d]+)?)\s+(?:(?:is|also|too)\s+)*(?:joining|playing\s+too|joins|also\s+playing|will\s+(?:also\s+)?(?:play|join)|wants\s+to\s+(?:play|join))(?:\s+(?:us|too|as\s+well|in|the\s+game|now))*\W*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Joining();
+
+    /// <summary>"Can Raj join" and "let Raj play".</summary>
+    [GeneratedRegex(@"^\W*(?i:let|can|could|may)\s+(?<name>\p{Lu}[\p{L}\p{M}'’-]+)\s+(?i:play|join|join\s+in)(?i:\s+(?:us|too|as\s+well|the\s+game|now|please))*\W*$", RegexOptions.CultureInvariant)]
+    private static partial Regex LetPlay();
+
+    /// <summary>"Add Raj, Asha and Ben".</summary>
+    [GeneratedRegex(@"^(?i:add|include)\s+(?!(?i:players?|playa|round|new)\b)\p{Lu}[\p{L}\p{M}'’-]+(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)\p{Lu}[\p{L}\p{M}'’-]+)+\W*$", RegexOptions.CultureInvariant)]
+    private static partial Regex SeveralNames();
+
+    /// <summary>"Rename Seema to Sima", "change Seema's name to Sima" and "Seema's name is Sima".</summary>
+    [GeneratedRegex(@"^\W*(?:rename\s+(?:player\s+)?(?<old>.+?)\s+(?:to|as)|(?:change|correct|fix)\s+(?:the\s+)?name\s+of\s+(?<old>.+?)\s+to|(?:change|correct|fix)\s+(?<old>.+?)['’]?s?\s+name\s+to|(?<old>.+?)['’]?s\s+name\s+(?:is|should\s+be))\s+(?<name>(?!not\b|a\b|the\b)[^\W\d][\w'’-]*(?:\s+[^\W\d][\w'’-]*)?)\W*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Renaming();
 
     /// <summary>"Add Raj". Recognizers write names with a capital, and "add salt" without one.</summary>
     [GeneratedRegex(@"^\W*(?:(?i:(?:please|okay|ok)\W+)*(?i:add|include)\s+(?<name>(?!(?i:players?|playa|round|new)\b)\p{Lu}[\p{L}\p{M}'’-]+(?: \p{Lu}[\p{L}\p{M}'’-]+)?)(?i:\s+too|\s+also)?|(?i:(?:please|okay|ok)\W+)*(?i:put)\s+(?<name>\p{Lu}[\p{L}\p{M}'’-]+)\s+(?i:in))\W*(?i:please)?\W*$(?<!(?i:round|players?|score|scores|points?)\W*)", RegexOptions.CultureInvariant)]
     private static partial Regex JustAName();
 
-    [GeneratedRegex(@"^(?<name>.+?) (?:(?:is|has|s) )*(?:leaving|left the game|left the board|leaves the game|quit the game|not playing any ?more|no longer playing|(?:doesnt|does not|dont) want to play(?: any ?more)?)(?: the game| now)?$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?<name>.+?) (?:(?:is|has|s) )*(?:leaving|has left|has quit|quits?|out of the game|left the game|left the board|leaves the game|quit the game|not playing any ?more|no longer playing|(?:doesnt|does not|dont) want to play(?: any ?more)?)(?: the game| now)?$", RegexOptions.CultureInvariant)]
     private static partial Regex Leaving();
 
     /// <summary>"Add a new player called Raj".</summary>
@@ -198,6 +225,47 @@ public static partial class ScoreBoardWords
     /// </summary>
     private static string? ScoreInAnyOrder(string[] sentence, ScoreBoardSession board) => Entry(sentence, board) is not { } entry ? null
         : Problem(entry, board) ?? board.SetScore(entry.Player.Name, entry.Round, entry.Score);
+
+    /// <summary>"Everyone gets 5" and "Seema and Prasun got 5 each". One undo takes them all back.</summary>
+    private static string? SameForMany(string[] sentence, ScoreBoardSession board)
+    {
+        if (Questions.Contains(sentence[0]))
+            return null;
+
+        var words = sentence.ToList();
+        var those = new List<Player>();
+        if (words.RemoveAll(w => w is "everyone" or "everybody") > 0 || (words is ["all", ..] or [.., "all"] or [.., "all", _] && words.RemoveAll(w => w is "all" || Players.Contains(w)) > 1))
+        {
+            those.AddRange(board.Players);
+            words.RemoveAll(w => w is "each" or "else");
+        }
+        else if (words.RemoveAll(w => w is "each" or "both") > 0)
+        {
+            for (var i = 0; i < words.Count;)
+            {
+                if (FindName(words, i, board) is not { } found)
+                    i++;
+                else
+                {
+                    those.Add(found.Player);
+                    words.RemoveRange(i, found.Length);
+                }
+            }
+        }
+
+        if (those.Count < (those.Count == board.Players.Count ? 1 : 2) || those.Distinct().Count() < those.Count)
+            return null;
+
+        var entries = new List<(Player Player, int Round, int Score)>();
+        foreach (var player in those)
+        {
+            if (Entry([.. Split(player.Name), .. words], board) is not { } entry || entry.Player != player)
+                return null;
+            entries.Add(entry);
+        }
+
+        return entries.Select(e => Problem(e, board)).FirstOrDefault(p => p is not null) ?? board.SetScores(entries[0].Round, [.. entries.Select(e => (e.Player, e.Score))]);
+    }
 
     /// <summary>"Prasun 5, Seema 6 and Manish 7", with or without a round. It fills in all of them or none.</summary>
     private static string? ManyScores(string[] sentence, ScoreBoardSession board)

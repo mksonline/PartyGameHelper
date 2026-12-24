@@ -138,6 +138,8 @@ public static class TvEndpoints
         using var watching = screen.Watch(speaks, out var updates);
         await using var renderer = new HtmlRenderer(services, logs);
 
+        // Nothing reaches the TV before the first event, so without this it would wait to know that it is connected.
+        yield return new(null, "ping");
         while (!stop.IsCancellationRequested)
         {
             var update = await NextAsync(updates, stop);

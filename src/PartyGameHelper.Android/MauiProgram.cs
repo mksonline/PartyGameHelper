@@ -7,19 +7,13 @@ namespace PartyGameHelper.Android;
 
 public static class MauiProgram
 {
-    /// <summary>
-    /// The game server that passes the board to a TV. No server is hosted yet, so nothing answers
-    /// here and the app says that it can't reach one. Put the real address in when there is one.
-    /// </summary>
-    private static readonly Uri GameServer = new("https://localhost/");
-
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
         builder.UseMauiApp<App>();
         builder.Services.AddMauiBlazorWebView();
 
-        builder.Services.AddSingleton(new HttpClient { BaseAddress = GameServer });
+        builder.Services.AddSingleton<GameServer, HomeGameServer>();
         builder.Services.AddSingleton<ISessionStore, DeviceSessionStore>();
         builder.Services.AddSingleton<PageSounds>();
         builder.Services.AddSingleton<IAnnouncer, DeviceAnnouncer>();

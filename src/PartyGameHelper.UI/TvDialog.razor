@@ -1,10 +1,26 @@
 @inject GameHost Host
-@inject HttpClient Server
+@inject GameServer Server
 
 <Sheet Title="Show on TV" OnClose="OnClose">
     @if (_serverThere is null)
     {
         <p>Looking for the game server.</p>
+    }
+    else if (_serverThere is false && Server.CanBeChosen)
+    {
+        <p>A computer on the same Wi-Fi has to run the game server, which passes the board to the TV.</p>
+        <form @onsubmit="ChooseServer">
+            <label for="server-address">Address of that computer</label>
+            <input id="server-address" class="plain" @bind="_address" @bind:event="oninput" maxlength="60" placeholder="192.168.1.20" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            @if (_problem is not null)
+            {
+                <p class="problem" role="alert">@_problem</p>
+            }
+            <div class="sheet-keys">
+                <button type="button" class="key" @onclick="OnClose">Cancel</button>
+                <button type="submit" class="key key-main" disabled="@(_busy || string.IsNullOrWhiteSpace(_address))">@(_busy ? "Looking" : "Connect")</button>
+            </div>
+        </form>
     }
     else if (_serverThere is false)
     {
@@ -22,7 +38,7 @@
     else
     {
         <p>On the TV, open the web browser and go to:</p>
-        <p class="address">@(Server.BaseAddress)tv</p>
+        <p class="address">@(Server.Http!.BaseAddress)tv</p>
         <form @onsubmit="Connect">
             <label for="tv-code">Then type the code the TV shows</label>
             <input id="tv-code" @bind="_code" @bind:event="oninput" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" />
@@ -39,8 +55,12 @@
 </Sheet>
 
 @code {
+    private const string NoAnswer =
+        "Nothing answers there. Check that the game server is running, that this phone is on the same Wi-Fi, and that the computer's firewall allows it.";
+
     private bool? _serverThere;
     private string _code = "";
+    private string _address = "";
     private string? _problem;
     private bool _busy;
 
@@ -49,14 +69,36 @@
     protected override async Task OnInitializedAsync()
     {
         _code = (Host.Screen as TvScreen)?.Code ?? "";
-        _serverThere = await TvScreen.IsServerThereAsync(Server);
+        _address = Server.Http?.BaseAddress?.Authority ?? "";
+        _serverThere = await IsServerThere();
+        if (_serverThere is false && _address.Length > 0)
+            _problem = NoAnswer;
+    }
+
+    private async Task<bool> IsServerThere() => Server.Http is { } http && await TvScreen.IsServerThereAsync(http);
+
+    private async Task ChooseServer()
+    {
+        if (HomeNetwork.Read(_address) is not { } address)
+        {
+            _problem = "Type the computer's address on the home Wi-Fi: four numbers, such as 192.168.1.20.";
+            return;
+        }
+
+        _busy = true;
+        _problem = null;
+        Server.Choose(address);
+        _serverThere = await IsServerThere();
+        _busy = false;
+        if (_serverThere is false)
+            _problem = NoAnswer;
     }
 
     private async Task Connect()
     {
         _busy = true;
         _problem = null;
-        var tv = new TvScreen(Server, _code);
+        var tv = new TvScreen(Server.Http!, _code);
         await Host.ConnectScreenAsync(tv);
         _busy = false;
 

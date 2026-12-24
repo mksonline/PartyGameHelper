@@ -6,7 +6,7 @@ public sealed class App : Application
 {
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        var ground = Color.FromArgb("#4B1180");
+        var ground = Color.FromArgb("#0B3447");
         var view = new BlazorWebView { HostPage = "wwwroot/index.html", BackgroundColor = ground };
         view.RootComponents.Add(new RootComponent { Selector = "#app", ComponentType = typeof(PartyGameHelper.UI.Shell) });
 

@@ -189,6 +189,50 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         return outcome;
     }
 
+    /// <summary>Saves who won what, from spoken or typed words. Returns the reply, or null when no game keeps score.</summary>
+    public Task<string?> RecordWinAsync(IReadOnlyList<string> guesses) => KeepScoreAsync(score => score.RecordWin(guesses));
+
+    public Task<string?> RemoveWinAsync(string win) => KeepScoreAsync(score => score.RemoveWin(win));
+
+    private async Task<string?> KeepScoreAsync(Func<IScoreKeeper, string?> change)
+    {
+        string? announcement;
+        await _oneAtATime.WaitAsync();
+        try
+        {
+            if (Session is not IScoreKeeper score)
+                return null;
+
+            StopReading();
+            Asking = null;
+            announcement = change(score);
+            await SaveAsync(Session);
+        }
+        finally
+        {
+            _oneAtATime.Release();
+        }
+
+        Changed?.Invoke();
+        await PresentAsync(announcement);
+        return announcement;
+    }
+
+    /// <summary>Stops speaking on this device, so that a person can be heard.</summary>
+    public async Task HushAsync()
+    {
+        StopReading();
+        _utterance?.Cancel();
+        try
+        {
+            await announcer.StopAsync();
+        }
+        catch (Exception)
+        {
+            // Listening still works over the end of a sentence.
+        }
+    }
+
     private bool MustAsk(GameCommand command) =>
         command.Question is not null
         && (!command.AskOnlyIfProgressIsLost || (Session ?? LastSession(Game)) is { HasProgress: true, IsOver: false });

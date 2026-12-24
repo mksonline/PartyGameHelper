@@ -16,6 +16,10 @@ window.partyGameHelper = {
         });
     },
 
+    hush() {
+        if ('speechSynthesis' in window) speechSynthesis.cancel();
+    },
+
     // Speech recognition ends by itself after each pause, so it is started again until told to stop.
     listen(page) {
         this.stopListening();
@@ -71,6 +75,74 @@ window.partyGameHelper = {
         close?.();
     },
 
+    // Takes down what is said while a button is held. Resolves with the words after finishDictating.
+    dictate() {
+        this.stopListening();
+        const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!Recognition) return Promise.resolve({ guesses: [], problem: 'NotSupported' });
+
+        return new Promise(done => {
+            const ears = new Recognition();
+            const said = [];
+            let unsure = '', running = false, released = false, finished = false, timer;
+            const keep = () => {
+                if (unsure) said.push([unsure]);
+                unsure = '';
+            };
+            const finish = problem => {
+                if (finished) return;
+                finished = true;
+                clearTimeout(timer);
+                this.release = null;
+                keep();
+                try { ears.abort(); } catch { }
+                // The other guesses only help when everything was said in one go.
+                const guesses = said.length > 1 ? [said.map(part => part[0]).join(' ')] : said[0] ?? [];
+                done({ guesses, problem: problem ?? null });
+            };
+            const start = () => {
+                running = true;
+                try { ears.start(); } catch { running = false; timer = setTimeout(start, 200); }
+            };
+
+            ears.lang = 'en-IN';
+            ears.maxAlternatives = 5;
+            ears.interimResults = true;
+            ears.continuous = !matchMedia('(pointer: coarse)').matches;
+            ears.onresult = e => {
+                unsure = '';
+                for (let i = e.resultIndex; i < e.results.length; i++) {
+                    const guesses = Array.from(e.results[i], guess => guess.transcript.trim());
+                    if (e.results[i].isFinal) said.push(guesses);
+                    else unsure = `${unsure} ${guesses[0]}`.trim();
+                }
+            };
+            ears.onerror = e => {
+                if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture')
+                    finish(isSecureContext ? 'NotAllowed' : 'NotSecure');
+                else if (e.error === 'language-not-supported') finish('NotSupported');
+                else if (e.error === 'network') finish('NoService');
+            };
+            // It also ends at a pause, so carry on until the button is let go.
+            ears.onend = () => {
+                running = false;
+                if (released) return finish();
+                keep();
+                if (!finished) timer = setTimeout(start, 100);
+            };
+            this.release = () => {
+                released = true;
+                clearTimeout(timer);
+                if (!running) return finish();
+                ears.stop();
+                timer = setTimeout(finish, 3000); // Some browsers never report the end.
+            };
+            start();
+        });
+    },
+    // Blazor remembers the function it finds here, so it has to stay the same one.
+    finishDictating() { this.release?.(); },
+
     canFullScreen: () => !!document.fullscreenEnabled,
     isFullScreen: () => !!document.fullscreenElement,
     toggleFullScreen: () => (document.fullscreenElement
@@ -92,6 +164,11 @@ window.partyGameHelper = {
 
 document.addEventListener('visibilitychange', () => {
     if (partyGameHelper.wantAwake) partyGameHelper.keepAwake(true);
+});
+
+// A held button hears the release even if the finger or mouse has slid off it.
+addEventListener('pointerdown', e => {
+    e.target.closest?.('[data-hold]')?.setPointerCapture(e.pointerId);
 });
 
 // iPhones only allow speech that starts from a tap, so the first tap unlocks it.

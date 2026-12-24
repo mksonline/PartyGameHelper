@@ -65,3 +65,17 @@ public interface IGameSession
     /// <summary>The whole session as text. It is saved, and sent to the TV.</summary>
     string Save();
 }
+
+/// <summary>A session that also keeps who won what. The platform then shows the Winners button.</summary>
+public interface IScoreKeeper
+{
+    /// <summary>One sentence for each win, such as "Seema completed first row", oldest first.</summary>
+    IReadOnlyList<string> Wins { get; }
+
+    /// <summary>Saves a win and returns the words to speak.</summary>
+    /// <param name="guesses">What was announced. Recognizers are often unsure, so there can be several guesses, best first.</param>
+    string RecordWin(IReadOnlyList<string> guesses);
+
+    /// <summary>Takes back a win and returns the words to speak, or null when it isn't there.</summary>
+    string? RemoveWin(string win);
+}

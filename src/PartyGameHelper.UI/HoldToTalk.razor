@@ -1,0 +1,94 @@
+@* A button with two uses. A tap does one thing. Held for a few seconds, it listens until it is let go. *@
+@implements IDisposable
+@inject VoiceControl Voice
+
+<button type="button" class="key hold @(_pressed ? "is-down" : "")" data-hold
+        @onpointerdown="Press" @onpointerup="Release" @onpointercancel="Release"
+        @onkeydown="KeyDown" @onkeyup="Release" @onblur="Release" @onclick="Click"
+        @oncontextmenu:preventDefault="true">
+    @ChildContent
+</button>
+
+@if (_pressed && _showWait)
+{
+    <div class="hold-note" role="status">
+        @if (Voice.IsDictating)
+        {
+            <strong>Listening</strong>
+            <span>@Prompt</span>
+        }
+        else
+        {
+            <strong>Keep holding to announce a winner</strong>
+            <span class="hold-wait" style="animation-duration: @((int)(HoldFor - ShortTap).TotalMilliseconds)ms"></span>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Long enough that a tap doesn't show the wait.</summary>
+    private static readonly TimeSpan ShortTap = TimeSpan.FromMilliseconds(300);
+
+    private CancellationTokenSource? _held;
+    private bool _pressed, _showWait, _handled;
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Shown while it listens.</summary>
+    [Parameter] public string Prompt { get; set; } = "";
+
+    /// <summary>How long to hold before it listens.</summary>
+    [Parameter] public TimeSpan HoldFor { get; set; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>What was said, best guess first. Empty when nothing was heard.</summary>
+    [Parameter, EditorRequired] public EventCallback<IReadOnlyList<string>> OnWords { get; set; }
+
+    /// <summary>Let go before it started to listen.</summary>
+    [Parameter] public EventCallback OnTap { get; set; }
+
+    private async Task Press()
+    {
+        _handled = true;
+        if (_held is not null || Voice.IsDictating)
+            return;
+
+        var held = _held = new CancellationTokenSource();
+        _pressed = true;
+        _showWait = false;
+        try
+        {
+            await Task.Delay(ShortTap, held.Token);
+            _showWait = true;
+            StateHasChanged();
+            await Task.Delay(HoldFor - ShortTap, held.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            _held = null;
+            await OnTap.InvokeAsync();
+            return;
+        }
+
+        var words = await Voice.DictateAsync(held.Token);
+        _held = null;
+        await OnWords.InvokeAsync(words);
+    }
+
+    private void Release()
+    {
+        _pressed = false;
+        _held?.Cancel();
+    }
+
+    private Task KeyDown(KeyboardEventArgs e) => e is { Key: "Enter" or " ", Repeat: false } ? Press() : Task.CompletedTask;
+
+    // Screen readers and other aids can click without ever pressing.
+    private Task Click()
+    {
+        var handled = _handled;
+        _handled = false;
+        return handled ? Task.CompletedTask : OnTap.InvokeAsync();
+    }
+
+    public void Dispose() => _held?.Cancel();
+}

@@ -18,6 +18,16 @@ public sealed class BrowserVoiceInput(IJSRuntime js) : IVoiceInput, IDisposable
 
     public async Task StopAsync() => await js.InvokeVoidAsync("partyGameHelper.stopListening");
 
+    public async Task<Dictation> DictateAsync(CancellationToken release)
+    {
+        var taking = js.InvokeAsync<Taken>("partyGameHelper.dictate", CancellationToken.None);
+        using var _ = release.Register(() => js.InvokeVoidAsync("partyGameHelper.finishDictating"));
+        var taken = await taking;
+        return new(taken.Guesses, taken.Problem is null ? null : Enum.Parse<VoiceProblem>(taken.Problem));
+    }
+
+    private sealed record Taken(string[] Guesses, string? Problem);
+
     [JSInvokable]
     public void SpeechStarted() => _listener?.SpeechStarted();
 

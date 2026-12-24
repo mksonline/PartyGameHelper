@@ -144,7 +144,7 @@ public sealed class DeviceVoiceInput : Java.Lang.Object, IVoiceInput, IRecogniti
         _ = ListenAgainAsync();
     }
 
-    void IRecognitionListener.OnBeginningOfSpeech() { }
+    void IRecognitionListener.OnBeginningOfSpeech() => _listener?.SpeechStarted();
     void IRecognitionListener.OnBufferReceived(byte[]? buffer) { }
     void IRecognitionListener.OnEndOfSpeech() { }
     void IRecognitionListener.OnEvent(int eventType, Bundle? @params) { }

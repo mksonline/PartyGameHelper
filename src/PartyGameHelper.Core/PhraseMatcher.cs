@@ -15,7 +15,8 @@ public static class PhraseMatcher
             : commands.FirstOrDefault(c => c.Phrases.Any(p => gameNames.Any(name => Normalize(p.Replace("{game}", name)) == heard)));
     }
 
-    private static string Normalize(string words)
+    /// <summary>Lower case, without punctuation, "please" and repeated words.</summary>
+    public static string Normalize(string words)
     {
         var letters = words.Select(c => char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : ' ').ToArray();
         var spoken = new string(letters)

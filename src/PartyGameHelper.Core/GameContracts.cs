@@ -56,6 +56,12 @@ public interface IGameSession
     /// <summary>Runs one of <see cref="Commands"/> and returns the words to speak, if any.</summary>
     string? Run(string commandId);
 
+    /// <summary>
+    /// Answers a spoken question about the session, or returns null when the words aren't one.
+    /// A long answer comes in parts, and the player can stop it between them.
+    /// </summary>
+    IReadOnlyList<string>? Answer(string question) => null;
+
     /// <summary>The whole session as text. It is saved, and sent to the TV.</summary>
     string Save();
 }

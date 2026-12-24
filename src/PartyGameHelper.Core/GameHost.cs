@@ -4,6 +4,9 @@ public enum CommandResult
 {
     Done,
 
+    /// <summary>The words were a question, and the answer is being spoken.</summary>
+    Answered,
+
     /// <summary>The command has a question first. Run "yes" or "no" to answer it.</summary>
     NeedsConfirmation,
 
@@ -21,6 +24,8 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
 {
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
     private readonly Dictionary<string, IGameSession> _lastSessions = [];
+    private CancellationTokenSource? _reading;
+    private CancellationTokenSource? _utterance;
     private int _speaking;
 
     public IReadOnlyList<IGame> Games { get; } = games.ToList();
@@ -39,6 +44,14 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
 
     /// <summary>True while the app is speaking. Voice listening should pause so it doesn't hear itself.</summary>
     public bool IsSpeaking => _speaking > 0;
+
+    /// <summary>True while a long answer is being read out, including the pauses in it.</summary>
+    public bool IsReading => _reading is not null;
+
+    /// <summary>
+    /// Awaited between the parts of a long answer. Voice listening uses it to give the person time to say "stop".
+    /// </summary>
+    public Func<CancellationToken, Task>? BetweenParts { get; set; }
 
     public bool Muted { get; set; }
 
@@ -82,6 +95,8 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         get
         {
             var commands = new List<GameCommand>();
+            if (IsReading)
+                commands.Add(PlatformCommands.Stop);
             if (Asking is not null)
                 commands.AddRange([PlatformCommands.Yes, PlatformCommands.No]);
 
@@ -103,11 +118,19 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         }
     }
 
-    /// <summary>Runs the command that the words ask for. In-app listening calls this.</summary>
-    public Task<CommandOutcome> HearAsync(string words) =>
-        PhraseMatcher.Match(words, [Game.Name, .. Game.NameMishearings], Commands) is { } command
-            ? RunAsync(command.Id)
-            : Task.FromResult(new CommandOutcome(CommandResult.NotAvailable));
+    /// <summary>Runs the command, or answers the question, in the words. In-app listening calls this.</summary>
+    public async Task<CommandOutcome> HearAsync(string words)
+    {
+        if (PhraseMatcher.Match(words, [Game.Name, .. Game.NameMishearings], Commands) is { } command)
+            return await RunAsync(command.Id);
+
+        if (Session?.Answer(words) is not { Count: > 0 } answer)
+            return new(CommandResult.NotAvailable);
+
+        // Not awaited, because a long answer takes minutes.
+        _ = ReadAsync(answer);
+        return new(CommandResult.Answered);
+    }
 
     /// <summary>
     /// Runs a command by id and says out loud what happened. Buttons, voice and Matter all come through here.
@@ -126,10 +149,17 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
                 return new(CommandResult.NotAvailable);
 
             // Asking for anything else drops the question, so a late "yes" can't answer it.
+            StopReading();
             var asked = Asking;
             Asking = null;
 
-            if (command == PlatformCommands.No)
+            if (command == PlatformCommands.Stop)
+            {
+                // Speaking anything cuts off what was being said, here and on the TV.
+                announcement = "Okay.";
+                outcome = new(CommandResult.Done, command);
+            }
+            else if (command == PlatformCommands.No)
             {
                 announcement = "Okay, carrying on.";
                 outcome = new(CommandResult.Done, command);
@@ -218,7 +248,44 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         }
     }
 
-    private async Task PresentAsync(string? announcement)
+    private async Task ReadAsync(IReadOnlyList<string> parts)
+    {
+        StopReading();
+        var mine = new CancellationTokenSource();
+        if (parts.Count > 1)
+            _reading = mine;
+
+        try
+        {
+            for (var i = 0; i < parts.Count && !Muted; i++)
+            {
+                if (i > 0 && BetweenParts is { } pause)
+                    await pause(mine.Token);
+                mine.Token.ThrowIfCancellationRequested();
+                await await PresentAsync(parts[i], mine.Token);
+                mine.Token.ThrowIfCancellationRequested();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The person asked for something else.
+        }
+        finally
+        {
+            if (_reading == mine)
+                _reading = null;
+            Changed?.Invoke();
+        }
+    }
+
+    private void StopReading()
+    {
+        _reading?.Cancel();
+        _reading = null;
+    }
+
+    /// <summary>Updates the TV and starts speaking. The inner task ends when the speaking does.</summary>
+    private async Task<Task> PresentAsync(string? announcement, CancellationToken stop = default)
     {
         var words = Muted ? null : announcement;
         var screenSpeaks = false;
@@ -226,18 +293,20 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         if (Screen is { } screen)
             screenSpeaks = await screen.ShowAsync(new(Game.Id, Session?.Save(), words));
 
-        if (words is not null)
-            _ = SpeakAsync(words, screenSpeaks);
+        stop.ThrowIfCancellationRequested();
+        return words is null ? Task.CompletedTask : SpeakAsync(words, screenSpeaks);
     }
 
     private async Task SpeakAsync(string words, bool onScreen)
     {
+        _utterance?.Cancel();
+        var mine = _utterance = new CancellationTokenSource();
         _speaking++;
         Changed?.Invoke();
         try
         {
             // The TV doesn't report when it has finished, so allow about as long as the words take.
-            await (onScreen ? Task.Delay(1000 + words.Length * 80) : announcer.SpeakAsync(words));
+            await (onScreen ? Task.Delay(TimeToSay(words), mine.Token) : announcer.SpeakAsync(words));
         }
         catch (Exception)
         {
@@ -248,5 +317,12 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
             _speaking--;
             Changed?.Invoke();
         }
+    }
+
+    /// <summary>Digits are short to write but long to say.</summary>
+    private static TimeSpan TimeToSay(string words)
+    {
+        var numbers = words.Split(' ').Count(w => w.Any(char.IsDigit));
+        return TimeSpan.FromMilliseconds(1000 + numbers * 800 + words.Count(c => !char.IsDigit(c)) * 80);
     }
 }

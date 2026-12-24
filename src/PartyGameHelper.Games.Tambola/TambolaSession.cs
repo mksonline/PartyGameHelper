@@ -46,6 +46,8 @@ public sealed class TambolaSession : IGameSession
         return Words(number);
     }
 
+    public IReadOnlyList<string>? Answer(string question) => TambolaAnswers.To(question, _picked);
+
     public string Save() => string.Join(',', _picked);
 
     public static TambolaSession? Restore(string state)

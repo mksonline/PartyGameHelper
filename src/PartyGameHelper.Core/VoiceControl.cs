@@ -30,6 +30,9 @@ public interface IVoiceInput
 
 public interface IVoiceListener
 {
+    /// <summary>Someone has started to say something.</summary>
+    void SpeechStarted();
+
     /// <summary>Something was said. Recognizers are often unsure, so they give several guesses, best first.</summary>
     Task HeardAsync(IReadOnlyList<string> guesses);
 
@@ -50,13 +53,18 @@ public sealed class VoiceControl : IVoiceListener, IDisposable
     private readonly IVoiceInput _input;
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
     private bool _microphoneOpen;
+    private bool _personSpeaking;
 
     public VoiceControl(GameHost host, IVoiceInput input)
     {
         _host = host;
         _input = input;
         _host.Changed += FollowHost;
+        _host.BetweenParts = WaitForStopAsync;
     }
+
+    /// <summary>How long a long answer waits for someone to say "stop" before it reads on.</summary>
+    public TimeSpan PauseInAnswers { get; init; } = TimeSpan.FromSeconds(2.5);
 
     /// <summary>True when the person has asked the app to listen, even while it pauses to speak.</summary>
     public bool IsOn { get; private set; }
@@ -82,8 +90,24 @@ public sealed class VoiceControl : IVoiceListener, IDisposable
         await UpdateMicrophoneAsync();
     }
 
+    void IVoiceListener.SpeechStarted() => _personSpeaking = true;
+
+    /// <summary>The pause lasts longer when someone is in the middle of a sentence.</summary>
+    private async Task WaitForStopAsync(CancellationToken stop)
+    {
+        _personSpeaking = false;
+        if (!IsOn)
+            return;
+
+        await Task.Delay(PauseInAnswers, stop);
+        for (var i = 0; i < 20 && _personSpeaking && IsOn; i++)
+            await Task.Delay(PauseInAnswers / 10, stop);
+    }
+
     async Task IVoiceListener.HeardAsync(IReadOnlyList<string> guesses)
     {
+        _personSpeaking = false;
+
         // Words can still arrive just after the microphone was told to close.
         if (!IsOn || _host.IsSpeaking || guesses.Count == 0)
             return;
@@ -145,6 +169,7 @@ public sealed class VoiceControl : IVoiceListener, IDisposable
     public void Dispose()
     {
         _host.Changed -= FollowHost;
+        _host.BetweenParts = null;
         IsOn = false;
         _ = UpdateMicrophoneAsync();
     }

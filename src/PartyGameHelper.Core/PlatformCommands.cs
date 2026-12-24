@@ -18,6 +18,10 @@ public static class PlatformCommands
         ["exit", "exit {game}", "exit the game", "close {game}", "quit", "quit {game}"],
         Question: "Do you want to exit this game?");
 
+    /// <summary>Ends a long answer. Only available while one is being read.</summary>
+    public static readonly GameCommand Stop = new("stop", "Stop",
+        ["stop", "stop it", "stop reading", "stop now", "stop talking", "enough", "that's enough", "quiet", "be quiet"]);
+
     /// <summary>Answers <see cref="GameHost.Asking"/>. Only available while there is a question.</summary>
     public static readonly GameCommand Yes = new("yes", "Yes",
         ["yes", "yeah", "yep", "yes i do", "yes i want to", "yes do it", "yes sure", "sure", "confirm"]);

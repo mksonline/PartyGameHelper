@@ -11,7 +11,7 @@ window.partyGameHelper = {
             speech.lang = 'en-IN';
             speech.rate = 0.9;
             speech.onend = speech.onerror = () => done();
-            setTimeout(done, 8000); // Some browsers never report the end.
+            setTimeout(done, 8000 + words.length * 250); // Some browsers never report the end.
             speechSynthesis.speak(speech);
         });
     },
@@ -40,6 +40,7 @@ window.partyGameHelper = {
         ears.maxAlternatives = 5;
         // Phones handle one sentence at a time more reliably than an endless one.
         ears.continuous = !matchMedia('(pointer: coarse)').matches;
+        ears.onspeechstart = () => { if (this.ears === ears) page.invokeMethodAsync('SpeechStarted'); };
         ears.onresult = e => {
             failures = 0;
             for (let i = e.resultIndex; i < e.results.length; i++)

@@ -56,7 +56,13 @@
         <p class="notice" role="status">TV @lost.Code isn't answering. The game carries on here.</p>
     }
 
-    @if (VoiceNotice is { } voiceNotice)
+    @if (Host.IsReading)
+    {
+        <p class="notice notice-act">Reading the numbers.
+            <button type="button" @onclick="() => Run(PlatformCommands.Stop)">@PlatformCommands.Stop.Label</button>
+        </p>
+    }
+    else if (VoiceNotice is { } voiceNotice)
     {
         <p class="notice" role="status">@voiceNotice</p>
     }
@@ -136,6 +142,7 @@
         { Problem: VoiceProblem.NoService } => "Voice commands need the internet. Check the connection, then tap the microphone again.",
         { IsOn: false } => null,
         { LastHeard: { Outcome.Result: CommandResult.NotAvailable } heard } => $"Heard “{Shorten(heard.Words)}”. Try {Suggestions}.",
+        { LastHeard: { Outcome.Result: CommandResult.Answered } heard } when Host.Muted => $"Heard “{Shorten(heard.Words)}”. Turn the sound on to hear the answer.",
         { LastHeard: { } heard } => $"Heard “{Shorten(heard.Words)}”.",
         _ => $"Listening. Say {Suggestions}.",
     };

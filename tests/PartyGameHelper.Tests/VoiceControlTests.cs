@@ -13,7 +13,7 @@ public class VoiceControlTests
     public VoiceControlTests()
     {
         _host = new([new TambolaGame()], new NoStore(), _announcer);
-        _voice = new(_host, _microphone);
+        _voice = new(_host, _microphone) { PauseInAnswers = TimeSpan.FromMilliseconds(200) };
     }
 
     [Fact]
@@ -127,6 +127,50 @@ public class VoiceControlTests
         Assert.Null(_host.Session);
     }
 
+    [Fact]
+    public async Task A_long_answer_can_be_stopped_by_voice_in_its_pauses()
+    {
+        _host.Muted = true;
+        await StartAsync();
+        for (var i = 0; i < 25; i++)
+            await _host.RunAsync("pick-next");
+        _host.Muted = false;
+        await _voice.SetAsync(true);
+
+        await _microphone.Say("say all numbers");
+        Assert.True(_host.IsReading);
+        Assert.False(_microphone.Open);
+
+        _announcer.Finish();
+        Assert.True(_microphone.Open);
+        await Task.Delay(400);
+        Assert.Equal(2, _announcer.Spoken.Count);
+
+        _announcer.Finish();
+        await _microphone.Say("stop");
+        Assert.False(_host.IsReading);
+        await Task.Delay(400);
+        Assert.Equal("Okay.", _announcer.Spoken[^1]);
+        Assert.Equal(3, _announcer.Spoken.Count);
+    }
+
+    [Fact]
+    public async Task A_new_command_ends_a_long_answer()
+    {
+        _host.Muted = true;
+        await StartAsync();
+        for (var i = 0; i < 25; i++)
+            await _host.RunAsync("pick-next");
+        _host.Muted = false;
+
+        await _host.HearAsync("say all numbers");
+        await _host.RunAsync("pick-next");
+        _announcer.Finish();
+        Assert.False(_host.IsReading);
+        Assert.StartsWith("The next number is", _announcer.Spoken[^1]);
+        Assert.Equal(2, _announcer.Spoken.Count);
+    }
+
     private async Task StartAsync()
     {
         await _host.RunAsync("start-new");
@@ -162,7 +206,15 @@ public class VoiceControlTests
     {
         private TaskCompletionSource _speaking = new();
 
-        public Task SpeakAsync(string words) => (_speaking = new()).Task;
+        public List<string> Spoken { get; } = [];
+
+        public Task SpeakAsync(string words)
+        {
+            // Newer words cut off older ones, as on a real device.
+            _speaking.TrySetResult();
+            Spoken.Add(words);
+            return (_speaking = new()).Task;
+        }
 
         public void Finish() => _speaking.SetResult();
     }

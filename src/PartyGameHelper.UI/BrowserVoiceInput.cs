@@ -19,6 +19,9 @@ public sealed class BrowserVoiceInput(IJSRuntime js) : IVoiceInput, IDisposable
     public async Task StopAsync() => await js.InvokeVoidAsync("partyGameHelper.stopListening");
 
     [JSInvokable]
+    public void SpeechStarted() => _listener?.SpeechStarted();
+
+    [JSInvokable]
     public Task Heard(string[] guesses) => _listener?.HeardAsync(guesses) ?? Task.CompletedTask;
 
     [JSInvokable]

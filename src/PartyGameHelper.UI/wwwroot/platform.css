@@ -109,6 +109,8 @@ ol { margin: 0; padding: 0; list-style: none; }
 .tool.is-on { background: var(--paper); color: var(--ground-deep); }
 
 .notice { margin: .5rem 1rem 0; padding: .45rem .8rem; border-radius: .5rem; background: var(--paper); color: var(--marigold-ink); font-weight: 600; }
+.notice-act { display: flex; align-items: center; justify-content: space-between; }
+.notice-act button { min-height: 2.75rem; padding: 0 1.2rem; border: 0; border-radius: .5rem; background: var(--ground-deep); color: var(--paper); font: inherit; font-weight: 700; cursor: pointer; }
 
 /* Home */
 .home { flex: 1; overflow: auto; display: grid; align-content: center; gap: 3rem; padding: 1.5rem; }

@@ -63,7 +63,11 @@ Every action is spoken, such as "The next number is... number 47". Exit, Reset a
 ask first, and "Yes", "No" or a tap answers. A command asks by having a `Question`. Each command lists its phrases in C#
 (`PlatformCommands` and the game's own session), and a game lists how its name gets misheard in `NameMishearings`.
 
-- The microphone is closed until it is turned on, and while a number is being spoken.
+It also answers questions, such as "what was the last number", "say last 4 numbers", "say all numbers",
+"how many numbers are left" and "was 47 picked". A long answer stops at "Stop", which is heard in the pause after
+every ten numbers, or at a tap. A game answers questions in `IGameSession.Answer`.
+
+- The microphone is closed until it is turned on, and while the app is speaking.
 - The phone's or browser's own speech service turns speech into words, and may send the sound over the internet to do it.
 - Browsers only open the microphone on an `https` address or on `localhost`, so voice does not work on a phone that
   opens the `http://192.168...` address above.

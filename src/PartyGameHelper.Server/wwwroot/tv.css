@@ -65,4 +65,5 @@
 .tv-code { font-size: 30vh; font-weight: 800; line-height: 1; letter-spacing: .06em; color: var(--lamp); text-shadow: 0 .04em 0 var(--lamp-deep); }
 
 #sound { top: 3vh; min-height: 0; padding-block: .35em .25em; font-size: min(1.4vw, 2.5vh); }
+#games:not([hidden]) ~ #sound { left: auto; right: 4vw; top: 5vh; }
 #lost { position: fixed; right: 4vw; bottom: 3vh; padding: .3em .8em; border-radius: .4em; background: var(--paper); color: var(--lamp-ink); font-size: 3vh; font-weight: 700; }

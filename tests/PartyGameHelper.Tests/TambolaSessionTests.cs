@@ -1,3 +1,4 @@
+using PartyGameHelper.Core;
 using PartyGameHelper.Games.Tambola;
 
 namespace PartyGameHelper.Tests;
@@ -66,5 +67,39 @@ public class TambolaSessionTests
         var session = new TambolaSession();
         var words = session.Run("pick-next");
         Assert.Equal($"The next number is... number {session.Current}.", words);
+    }
+
+    [Fact]
+    public void Most_picks_get_a_small_sound_and_some_get_a_word()
+    {
+        var session = new TambolaSession();
+        var kinds = new List<MomentKind>();
+        while (!session.IsOver)
+        {
+            session.Run("pick-next");
+            kinds.Add(session.TakeMoment()!.Kind);
+        }
+
+        Assert.Equal(72, kinds.Count(k => k == MomentKind.Tick));
+        Assert.Equal(9, kinds.Count(k => k == MomentKind.SoSo));
+        Assert.Equal(8, kinds.Count(k => k == MomentKind.Good));
+        Assert.Equal(MomentKind.Finale, kinds[^1]);
+        Assert.Null(session.TakeMoment());
+    }
+
+    [Fact]
+    public void Only_a_win_that_was_saved_is_cheered()
+    {
+        var session = new TambolaSession();
+        session.RecordWin(["Seema completed first row"]);
+        Assert.Equal(MomentKind.BigWin, session.TakeMoment()!.Kind);
+
+        session.RecordWin(["Seema completed first row"]);
+        Assert.Null(session.TakeMoment());
+        session.RecordWin([""]);
+        Assert.Null(session.TakeMoment());
+
+        session.RemoveWin(session.Wins[0]);
+        Assert.Equal(MomentKind.Oops, session.TakeMoment()!.Kind);
     }
 }

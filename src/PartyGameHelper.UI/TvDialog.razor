@@ -1,0 +1,76 @@
+@inject GameHost Host
+@inject HttpClient Server
+
+<Sheet Title="Show on TV" OnClose="OnClose">
+    @if (_serverThere is null)
+    {
+        <p>Looking for the game server.</p>
+    }
+    else if (_serverThere is false)
+    {
+        <p>This copy of the app can't reach the game server, which passes the board to the TV. You can still play here.</p>
+        <div class="sheet-keys"><button type="button" class="key" @onclick="OnClose">Close</button></div>
+    }
+    else if (Host.Screen is TvScreen { State: TvState.Connected } tv)
+    {
+        <p>TV @tv.Code is following this game.</p>
+        <div class="sheet-keys">
+            <button type="button" class="key" @onclick="Disconnect">Disconnect</button>
+            <button type="button" class="key key-main" @onclick="OnClose">Back to the game</button>
+        </div>
+    }
+    else
+    {
+        <p>On the TV, open the web browser and go to:</p>
+        <p class="address">@(Server.BaseAddress)tv</p>
+        <form @onsubmit="Connect">
+            <label for="tv-code">Then type the code the TV shows</label>
+            <input id="tv-code" @bind="_code" @bind:event="oninput" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+            @if (_problem is not null)
+            {
+                <p class="problem" role="alert">@_problem</p>
+            }
+            <div class="sheet-keys">
+                <button type="button" class="key" @onclick="OnClose">Cancel</button>
+                <button type="submit" class="key key-main" disabled="@(_busy || string.IsNullOrWhiteSpace(_code))">Show on TV</button>
+            </div>
+        </form>
+    }
+</Sheet>
+
+@code {
+    private bool? _serverThere;
+    private string _code = "";
+    private string? _problem;
+    private bool _busy;
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _code = (Host.Screen as TvScreen)?.Code ?? "";
+        _serverThere = await TvScreen.IsServerThereAsync(Server);
+    }
+
+    private async Task Connect()
+    {
+        _busy = true;
+        _problem = null;
+        var tv = new TvScreen(Server, _code);
+        await Host.ConnectScreenAsync(tv);
+        _busy = false;
+
+        if (tv.State == TvState.Connected)
+        {
+            await OnClose.InvokeAsync();
+            return;
+        }
+
+        await Host.ConnectScreenAsync(null);
+        _problem = tv.State == TvState.UnknownCode
+            ? "No TV is showing that code. Check it and try again."
+            : "The TV isn't answering. Reload the page on the TV and try again.";
+    }
+
+    private Task Disconnect() => Host.ConnectScreenAsync(null);
+}

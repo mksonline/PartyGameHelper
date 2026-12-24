@@ -1,0 +1,32 @@
+@using PartyGameHelper.Core
+@inject IEnumerable<IGame> Games
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TV @Code</title>
+    <base href="/" />
+    <link rel="stylesheet" href="_content/PartyGameHelper.UI/platform.css" />
+    <link rel="stylesheet" href="tv.css" />
+    @foreach (var game in Games)
+    {
+        <link rel="stylesheet" href="@game.StyleSheet" />
+    }
+</head>
+<body class="tv" data-code="@Code">
+    <main id="board"></main>
+    <section id="waiting">
+        <p>On your phone, choose Show on TV and type</p>
+        <p class="tv-code">@Code</p>
+    </section>
+    <p id="lost" hidden>Lost the game server. Trying again.</p>
+    <button id="sound" class="key key-main" type="button" autofocus>Press OK to hear the numbers here</button>
+    <script src="tv.js"></script>
+</body>
+</html>
+
+@code {
+    [Parameter] public string Code { get; set; } = "";
+}

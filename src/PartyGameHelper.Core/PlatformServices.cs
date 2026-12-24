@@ -1,0 +1,33 @@
+namespace PartyGameHelper.Core;
+
+/// <summary>Keeps the last session of each game on the device.</summary>
+public interface ISessionStore
+{
+    Task<string?> LoadAsync(string gameId);
+
+    Task SaveAsync(string gameId, string state);
+}
+
+/// <summary>Speaks through the speakers of the device that the host is holding.</summary>
+public interface IAnnouncer
+{
+    /// <summary>Completes when the words have been spoken or were cut short by newer ones.</summary>
+    Task SpeakAsync(string words);
+}
+
+/// <summary>What a second screen, such as a TV, needs in order to show the game.</summary>
+/// <param name="State">The session as saved text, or null when no session is open.</param>
+/// <param name="Announcement">Words to speak, or null for silence.</param>
+public sealed record ScreenUpdate(string GameId, string? State, string? Announcement);
+
+/// <summary>The server's answer when the phone sends an update.</summary>
+/// <param name="Watching">True when a TV is showing this screen.</param>
+/// <param name="Speaks">True when that TV speaks the announcements itself.</param>
+public sealed record ScreenStatus(bool Watching, bool Speaks);
+
+/// <summary>A second screen that follows the game. Each way of reaching a TV implements this.</summary>
+public interface IGameScreen
+{
+    /// <summary>Shows the update. Returns true if the screen speaks the announcement itself.</summary>
+    Task<bool> ShowAsync(ScreenUpdate update);
+}

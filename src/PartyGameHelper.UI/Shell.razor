@@ -1,0 +1,188 @@
+@* The whole app: the home screen, the game being played, and the dialogs over them. *@
+@implements IDisposable
+@inject GameHost Host
+@inject IJSRuntime Js
+
+@foreach (var game in Host.Games)
+{
+    <link rel="stylesheet" href="@game.StyleSheet" />
+}
+
+<div class="shell">
+    <header class="bar">
+        <div class="bar-name">
+            @if (Host.Session is not null)
+            {
+                <h1>@Host.Game.Name</h1>
+            }
+        </div>
+        <button type="button" class="tool @(Tv?.State == TvState.Connected ? "is-on" : "")" @onclick="() => _tvOpen = true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2" /><path d="M8 21h8" stroke-linecap="round" /></svg>
+            @(Tv?.State == TvState.Connected ? "On TV" : "Show on TV")
+        </button>
+        <button type="button" class="tool" aria-label="@(Host.Muted ? "Turn sound on" : "Turn sound off")" @onclick="() => Host.Muted = !Host.Muted">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+                <path d="M3 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" />
+                @if (Host.Muted)
+                {
+                    <path d="M16 9.5l5 5M21 9.5l-5 5" />
+                }
+                else
+                {
+                    <path d="M15.5 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11" />
+                }
+            </svg>
+        </button>
+        @if (_canFullScreen)
+        {
+            <button type="button" class="tool" aria-label="@(_fullScreen ? "Leave full screen" : "Full screen")" @onclick="ToggleFullScreen">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="@(_fullScreen ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5")" />
+                </svg>
+            </button>
+        }
+    </header>
+
+    @if (Host.SaveFailed)
+    {
+        <p class="notice" role="status">This browser isn't saving. Keep the page open until the game ends.</p>
+    }
+    @if (Tv is { State: not TvState.Connected } lost && !_tvOpen)
+    {
+        <p class="notice" role="status">TV @lost.Code isn't answering. The game carries on here.</p>
+    }
+
+    @if (Host.Session is { } session)
+    {
+        <main class="play">
+            <DynamicComponent Type="Host.Game.BoardView" Parameters="BoardParameters(session)" />
+        </main>
+    }
+    else if (_ready)
+    {
+        <main class="home">
+            <h1>PartyGameHelper</h1>
+            @foreach (var game in Host.Games)
+            {
+                var last = Host.LastSession(game);
+                <section class="poster" @key="game.Id">
+                    <h2>@game.Name</h2>
+                    <p>@game.Description</p>
+                    <div class="poster-keys">
+                        @if (last is not null)
+                        {
+                            <button type="button" class="key key-main" @onclick="() => RunFor(game, PlatformCommands.OpenLast)">
+                                @PlatformCommands.OpenLast.Label
+                                <small>@last.Summary</small>
+                            </button>
+                        }
+                        <button type="button" class="key @(last is null ? "key-main" : "")" @onclick="() => RunFor(game, PlatformCommands.StartNew)">
+                            @PlatformCommands.StartNew.Label
+                        </button>
+                    </div>
+                </section>
+            }
+        </main>
+    }
+</div>
+
+@if (_asking is { } asking)
+{
+    <Sheet Title="@(asking == PlatformCommands.Reset ? "Reset the board?" : "Start a new session?")" OnClose="() => _asking = null">
+        <p>@((Host.Session ?? Host.LastSession(Host.Game))?.Summary). This clears them, and they can't be brought back.</p>
+        <div class="sheet-keys">
+            <button type="button" class="key" @onclick="() => _asking = null">Keep them</button>
+            <button type="button" class="key key-main" @onclick="() => Run(asking, confirmed: true)">@asking.Label</button>
+        </div>
+    </Sheet>
+}
+
+@if (_tvOpen)
+{
+    <TvDialog OnClose="() => _tvOpen = false" />
+}
+
+@code {
+    // Long enough to swallow a nervous double tap, short enough not to hold up a fast game.
+    private static readonly TimeSpan RestAfterCommand = TimeSpan.FromMilliseconds(700);
+
+    private DotNetObjectReference<Shell>? _self;
+    private GameCommand? _asking;
+    private GameCommand? _resting;
+    private bool _ready, _tvOpen, _canFullScreen, _fullScreen;
+
+    private TvScreen? Tv => Host.Screen as TvScreen;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Host.Changed += Refresh;
+        await Host.InitializeAsync();
+        _ready = true;
+        _canFullScreen = await Js.InvokeAsync<bool>("partyGameHelper.canFullScreen");
+        _self = DotNetObjectReference.Create(this);
+        await Js.InvokeVoidAsync("partyGameHelper.onFullScreenChange", _self);
+    }
+
+    private Dictionary<string, object> BoardParameters(IGameSession session) => new()
+    {
+        ["State"] = session.Save(),
+        ["Controls"] = Controls(session),
+    };
+
+    private RenderFragment Controls(IGameSession session) => @<div class="play-keys">
+        @foreach (var command in session.Commands)
+        {
+            <button type="button" class="key key-main @(_resting == command ? "is-down" : "")" disabled="@(_resting == command)" @onclick="() => Run(command)">@command.Label</button>
+        }
+        <button type="button" class="key" disabled="@(!session.HasProgress)" @onclick="() => Run(PlatformCommands.Reset)">@PlatformCommands.Reset.Label</button>
+        <button type="button" class="key" @onclick="() => Run(PlatformCommands.Exit)">@PlatformCommands.Exit.Label</button>
+    </div>;
+
+    private Task RunFor(IGame game, GameCommand command)
+    {
+        Host.Select(game);
+        return Run(command);
+    }
+
+    private async Task Run(GameCommand command, bool confirmed = false)
+    {
+        if (_resting == command)
+            return;
+
+        _asking = null;
+        var isGameCommand = Host.Session?.Commands.Contains(command) == true;
+        if (isGameCommand)
+            _ = Rest(command);
+
+        var outcome = await Host.RunAsync(command.Id, confirmed);
+        if (outcome.Result == CommandResult.NeedsConfirmation)
+            _asking = outcome.Command;
+
+        await Js.InvokeVoidAsync("partyGameHelper.keepAwake", Host.Session is not null);
+    }
+
+    private async Task Rest(GameCommand command)
+    {
+        _resting = command;
+        await Task.Delay(RestAfterCommand);
+        _resting = null;
+        StateHasChanged();
+    }
+
+    private async Task ToggleFullScreen() => await Js.InvokeVoidAsync("partyGameHelper.toggleFullScreen");
+
+    [JSInvokable]
+    public void FullScreenChanged(bool on)
+    {
+        _fullScreen = on;
+        StateHasChanged();
+    }
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Host.Changed -= Refresh;
+        _self?.Dispose();
+    }
+}

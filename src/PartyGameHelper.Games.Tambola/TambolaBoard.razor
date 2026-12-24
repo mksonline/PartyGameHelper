@@ -1,0 +1,54 @@
+@* Draws the board from the saved state alone, so the phone and the TV show the same thing. *@
+
+<div class="tambola">
+    <section class="tambola-now" aria-live="polite">
+        @if (_session.Current is { } current)
+        {
+            <div class="tambola-coin tambola-big" @key="current" aria-label="Current number @current">@current</div>
+        }
+        else
+        {
+            <div class="tambola-big tambola-empty"><span>Ready</span></div>
+        }
+        <div class="tambola-side">
+            <p class="tambola-count">@(_session.IsOver ? "All 90 picked" : _session.Summary)</p>
+            <ol class="tambola-recent" aria-label="Numbers before this one, newest first">
+                @foreach (var number in _session.Picked.Reverse().Skip(1).Take(4))
+                {
+                    <li class="tambola-coin" @key="number">@number</li>
+                }
+            </ol>
+        </div>
+    </section>
+
+    <div class="tambola-tray">
+        <ol class="tambola-grid" aria-label="Board">
+            @for (var i = 1; i <= TambolaSession.Highest; i++)
+            {
+                var number = i;
+                <li class="@Look(number)" @key="number" aria-label="@number, @Status(number)">@number</li>
+            }
+        </ol>
+    </div>
+
+    @if (Controls is not null)
+    {
+        <div class="tambola-controls">@Controls</div>
+    }
+</div>
+
+@code {
+    private TambolaSession _session = new();
+
+    [Parameter, EditorRequired] public string State { get; set; } = "";
+
+    [Parameter] public RenderFragment? Controls { get; set; }
+
+    protected override void OnParametersSet() => _session = TambolaSession.Restore(State) ?? new();
+
+    private string Status(int number) =>
+        number == _session.Current ? "current" : _session.Picked.Contains(number) ? "picked" : "not picked";
+
+    private string Look(int number) =>
+        number == _session.Current ? "tambola-coin tambola-current" : _session.Picked.Contains(number) ? "tambola-coin" : "tambola-hole";
+}

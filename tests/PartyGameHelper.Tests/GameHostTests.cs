@@ -31,6 +31,7 @@ public class GameHostTests
         await host.RunAsync("start-new");
         await host.RunAsync("pick-next");
         await host.RunAsync("exit");
+        await host.RunAsync("yes");
 
         Assert.Null(host.Session);
         Assert.Contains(PlatformCommands.OpenLast, host.Commands);
@@ -49,7 +50,7 @@ public class GameHostTests
         Assert.Equal(CommandResult.NeedsConfirmation, (await host.RunAsync(command)).Result);
         Assert.Equal(before, host.Session!.Save());
 
-        Assert.Equal(CommandResult.Done, (await host.RunAsync(command, confirmed: true)).Result);
+        Assert.Equal(CommandResult.Done, (await host.RunAsync("yes")).Result);
         Assert.False(host.Session!.HasProgress);
     }
 
@@ -69,8 +70,10 @@ public class GameHostTests
         var host = await NewHost();
         await host.RunAsync("start-new");
         await host.RunAsync("pick-next");
-        await host.RunAsync("reset", confirmed: true);
+        await host.RunAsync("reset");
+        await host.RunAsync("yes");
         await host.RunAsync("exit");
+        await host.RunAsync("yes");
 
         Assert.DoesNotContain(PlatformCommands.OpenLast, host.Commands);
         Assert.DoesNotContain(PlatformCommands.OpenLast, (await NewHost()).Commands);
@@ -116,6 +119,8 @@ public class GameHostTests
         await host.HearAsync("Open Last Session");
         Assert.Equal("4,8,15", host.Session!.Save());
         await host.HearAsync("Exit Tambola");
+        Assert.NotNull(host.Session);
+        await host.HearAsync("Yes");
         Assert.Null(host.Session);
         Assert.Equal(CommandResult.NeedsConfirmation, (await host.HearAsync("Start new session")).Result);
     }
@@ -134,17 +139,61 @@ public class GameHostTests
     }
 
     [Fact]
+    public async Task Says_every_action_out_loud()
+    {
+        _store.Saved["tambola"] = "4,8,15";
+        var host = await NewHost();
+        foreach (var words in new[] { "open last session", "next", "reset", "no", "reset", "yes", "exit", "yes", "start new session" })
+            await host.HearAsync(words);
+
+        var number = _announcer.Spoken[1];
+        Assert.Matches(@"^The next number is\.\.\. number \d+\.$", number);
+        Assert.Equal(
+        [
+            "Opening the last session. 3 of 90 picked.",
+            number,
+            "Do you want to reset this game?",
+            "Okay, carrying on.",
+            "Do you want to reset this game?",
+            "The game is reset.",
+            "Do you want to exit this game?",
+            "Exiting Tambola.",
+            "Starting a new session of Tambola.",
+        ], _announcer.Spoken);
+    }
+
+    [Fact]
+    public async Task Yes_only_answers_a_question_that_is_still_open()
+    {
+        var host = await NewHost();
+        await host.RunAsync("start-new");
+        await host.RunAsync("pick-next");
+        Assert.Equal(CommandResult.NotAvailable, (await host.HearAsync("yes")).Result);
+
+        await host.RunAsync("reset");
+        await host.HearAsync("next");
+        Assert.Null(host.Asking);
+        Assert.Equal(CommandResult.NotAvailable, (await host.HearAsync("yes")).Result);
+        Assert.Equal("2 of 90 picked", host.Session!.Summary);
+
+        await host.RunAsync("exit");
+        await host.HearAsync("No, thank you");
+        Assert.NotNull(host.Session);
+        Assert.Null(host.Asking);
+    }
+
+    [Fact]
     public async Task Speaks_on_the_device_unless_the_tv_speaks()
     {
         var host = await NewHost();
         await host.RunAsync("start-new");
         await host.RunAsync("pick-next");
-        Assert.Single(_announcer.Spoken);
+        Assert.Equal(2, _announcer.Spoken.Count);
 
         var tv = new Tv { Speaks = true };
         await host.ConnectScreenAsync(tv);
         await host.RunAsync("pick-next");
-        Assert.Single(_announcer.Spoken);
+        Assert.Equal(2, _announcer.Spoken.Count);
         Assert.True(host.IsSpeaking);
         Assert.Equal(host.Session!.Save(), tv.Updates[^1].State);
         Assert.NotNull(tv.Updates[^1].Announcement);

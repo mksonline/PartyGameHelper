@@ -4,7 +4,7 @@ public enum CommandResult
 {
     Done,
 
-    /// <summary>A game in progress would be lost. Ask, then run the command again as confirmed.</summary>
+    /// <summary>The command has a question first. Run "yes" or "no" to answer it.</summary>
     NeedsConfirmation,
 
     /// <summary>The command does not exist or cannot run right now.</summary>
@@ -31,10 +31,13 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     /// <summary>The session being played, or null on the home screen.</summary>
     public IGameSession? Session { get; private set; }
 
+    /// <summary>The command waiting for a yes or a no, or null.</summary>
+    public GameCommand? Asking { get; private set; }
+
     /// <summary>True when the last save failed, so the session would not survive closing the app.</summary>
     public bool SaveFailed { get; private set; }
 
-    /// <summary>True while a number is being spoken. Voice listening should pause so it doesn't hear itself.</summary>
+    /// <summary>True while the app is speaking. Voice listening should pause so it doesn't hear itself.</summary>
     public bool IsSpeaking => _speaking > 0;
 
     public bool Muted { get; set; }
@@ -79,6 +82,9 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         get
         {
             var commands = new List<GameCommand>();
+            if (Asking is not null)
+                commands.AddRange([PlatformCommands.Yes, PlatformCommands.No]);
+
             if (Session is null)
             {
                 if (LastSession(Game) is not null)
@@ -87,9 +93,9 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
             else
             {
                 commands.AddRange(Session.Commands);
+                commands.Add(PlatformCommands.Exit);
                 if (Session.HasProgress)
                     commands.Add(PlatformCommands.Reset);
-                commands.Add(PlatformCommands.Exit);
             }
 
             commands.Add(PlatformCommands.StartNew);
@@ -103,34 +109,45 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
             ? RunAsync(command.Id)
             : Task.FromResult(new CommandOutcome(CommandResult.NotAvailable));
 
-    /// <summary>Runs a command by id. Buttons, voice and Matter all come through here.</summary>
-    public async Task<CommandOutcome> RunAsync(string commandId, bool confirmed = false)
+    /// <summary>
+    /// Runs a command by id and says out loud what happened. Buttons, voice and Matter all come through here.
+    /// A command with a question waits in <see cref="Asking"/> until "yes" or "no" is run.
+    /// </summary>
+    public async Task<CommandOutcome> RunAsync(string commandId)
     {
-        string? announcement = null;
-        GameCommand? command;
+        CommandOutcome outcome;
+        string? announcement;
 
         await _oneAtATime.WaitAsync();
         try
         {
-            command = Commands.FirstOrDefault(c => c.Id == commandId);
+            var command = Commands.FirstOrDefault(c => c.Id == commandId);
             if (command is null)
                 return new(CommandResult.NotAvailable);
 
-            var atRisk = Session ?? LastSession(Game);
-            if (command.ConfirmFirst && !confirmed && atRisk is { HasProgress: true, IsOver: false })
-                return new(CommandResult.NeedsConfirmation, command);
+            // Asking for anything else drops the question, so a late "yes" can't answer it.
+            var asked = Asking;
+            Asking = null;
 
-            if (command == PlatformCommands.OpenLast)
-                Session = LastSession(Game);
-            else if (command == PlatformCommands.StartNew || command == PlatformCommands.Reset)
-                Session = Game.NewSession();
-            else if (command == PlatformCommands.Exit)
-                Session = null;
+            if (command == PlatformCommands.No)
+            {
+                announcement = "Okay, carrying on.";
+                outcome = new(CommandResult.Done, command);
+            }
+            else if (command != PlatformCommands.Yes && MustAsk(command))
+            {
+                Asking = command;
+                announcement = command.Question;
+                outcome = new(CommandResult.NeedsConfirmation, command);
+            }
             else
-                announcement = Session!.Run(command.Id);
-
-            if (Session is not null)
-                await SaveAsync(Session);
+            {
+                command = command == PlatformCommands.Yes ? asked! : command;
+                announcement = Carry(command);
+                outcome = new(CommandResult.Done, command);
+                if (Session is not null)
+                    await SaveAsync(Session);
+            }
         }
         finally
         {
@@ -139,7 +156,41 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
 
         Changed?.Invoke();
         await PresentAsync(announcement);
-        return new(CommandResult.Done, command);
+        return outcome;
+    }
+
+    private bool MustAsk(GameCommand command) =>
+        command.Question is not null
+        && (!command.AskOnlyIfProgressIsLost || (Session ?? LastSession(Game)) is { HasProgress: true, IsOver: false });
+
+    /// <summary>Carries out a command and returns the words to speak.</summary>
+    private string? Carry(GameCommand command)
+    {
+        if (command == PlatformCommands.OpenLast)
+        {
+            Session = LastSession(Game);
+            return $"Opening the last session. {Session!.Summary}.";
+        }
+
+        if (command == PlatformCommands.StartNew)
+        {
+            Session = Game.NewSession();
+            return $"Starting a new session of {Game.Name}.";
+        }
+
+        if (command == PlatformCommands.Reset)
+        {
+            Session = Game.NewSession();
+            return "The game is reset.";
+        }
+
+        if (command == PlatformCommands.Exit)
+        {
+            Session = null;
+            return $"Exiting {Game.Name}.";
+        }
+
+        return Session!.Run(command.Id);
     }
 
     public async Task ConnectScreenAsync(IGameScreen? screen)

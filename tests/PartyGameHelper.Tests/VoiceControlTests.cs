@@ -19,7 +19,7 @@ public class VoiceControlTests
     [Fact]
     public async Task The_microphone_is_closed_until_asked_and_after()
     {
-        await _host.RunAsync("start-new");
+        await StartAsync();
         Assert.False(_microphone.Open);
         await _voice.SetAsync(true);
         Assert.True(_microphone.Open);
@@ -30,7 +30,7 @@ public class VoiceControlTests
     [Fact]
     public async Task Closes_the_microphone_while_a_number_is_spoken()
     {
-        await _host.RunAsync("start-new");
+        await StartAsync();
         await _voice.SetAsync(true);
         await _microphone.Say("next");
 
@@ -47,7 +47,7 @@ public class VoiceControlTests
     public async Task Tries_every_guess_but_runs_one_command()
     {
         _host.Muted = true;
-        await _host.RunAsync("start-new");
+        await StartAsync();
         await _voice.SetAsync(true);
         await _microphone.Say("nest", "next", "next one");
 
@@ -61,17 +61,17 @@ public class VoiceControlTests
     [InlineData("exit exit")]
     public async Task Understands_the_ways_people_and_recognizers_say_exit(string words)
     {
-        await _host.RunAsync("start-new");
+        await StartAsync();
         await _voice.SetAsync(true);
         await _microphone.Say(words);
-        Assert.Null(_host.Session);
+        Assert.Equal(PlatformCommands.Exit, _host.Asking);
     }
 
     [Fact]
     public async Task A_spoken_reset_asks_first()
     {
         _host.Muted = true;
-        await _host.RunAsync("start-new");
+        await StartAsync();
         await _voice.SetAsync(true);
         await _microphone.Say("next");
         await _microphone.Say("reset");
@@ -83,7 +83,7 @@ public class VoiceControlTests
     [Fact]
     public async Task Chatter_is_shown_but_does_nothing()
     {
-        await _host.RunAsync("start-new");
+        await StartAsync();
         await _voice.SetAsync(true);
         await _microphone.Say("who is next to you");
 
@@ -111,6 +111,27 @@ public class VoiceControlTests
         await _voice.SetAsync(true).WaitAsync(TimeSpan.FromSeconds(5));
         Assert.False(_voice.IsOn);
         Assert.Equal(VoiceProblem.NotSupported, _voice.Problem);
+    }
+
+    [Fact]
+    public async Task Listens_for_the_answer_once_the_question_is_asked()
+    {
+        await StartAsync();
+        await _voice.SetAsync(true);
+        await _microphone.Say("exit");
+        Assert.False(_microphone.Open);
+
+        _announcer.Finish();
+        Assert.True(_microphone.Open);
+        await _microphone.Say("yes");
+        Assert.Null(_host.Session);
+    }
+
+    private async Task StartAsync()
+    {
+        await _host.RunAsync("start-new");
+        if (!_host.Muted)
+            _announcer.Finish();
     }
 
     private sealed class Microphone : IVoiceInput

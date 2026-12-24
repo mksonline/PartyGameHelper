@@ -52,14 +52,15 @@ sound and the TV come from the platform, so a new game gets them without extra w
 
 - **Voice:** `VoiceControl` listens through an `IVoiceInput`, one for browsers and one for Android. See below.
 - **Matter:** call `GameHost.RunAsync` with a command id, such as `pick-next`.
-- Either one can get `NeedsConfirmation` back when a game in progress would be lost.
+- Either one can get `NeedsConfirmation` back. Run `yes` or `no` to answer `GameHost.Asking`.
 - **Another way to reach a TV:** implement `IGameScreen` and pass it to `GameHost.ConnectScreenAsync`.
 
 ## Voice commands
 
 Tap the microphone and say what you want, such as "Next please", "Pick next number", "Open last session",
 "Start new session", "Reset" or "Exit Tambola". The whole sentence has to be a command, so that chatter does nothing.
-Reset and starting over a game in progress still ask for a tap. Each command lists its phrases in C#
+Every action is spoken, such as "The next number is... number 47". Exit, Reset and starting over a game in progress
+ask first, and "Yes", "No" or a tap answers. A command asks by having a `Question`. Each command lists its phrases in C#
 (`PlatformCommands` and the game's own session), and a game lists how its name gets misheard in `NameMishearings`.
 
 - The microphone is closed until it is turned on, and while a number is being spoken.

@@ -95,13 +95,20 @@
     }
 </div>
 
-@if (_asking is { } asking)
+@if (Host.Asking is { } asking)
 {
-    <Sheet Title="@(asking == PlatformCommands.Reset ? "Reset the board?" : "Start a new session?")" OnClose="() => _asking = null">
-        <p>@((Host.Session ?? Host.LastSession(Host.Game))?.Summary). This clears them, and they can't be brought back.</p>
+    <Sheet Title="@asking.Question" OnClose="() => Run(PlatformCommands.No)">
+        @if ((Host.Session ?? Host.LastSession(Host.Game)) is { HasProgress: true } atStake)
+        {
+            <p>@atStake.Summary. @(asking == PlatformCommands.Exit ? "You can open this session again later." : "This clears them, and they can't be brought back.")</p>
+        }
+        @if (Voice.IsOn)
+        {
+            <p>Say “Yes” or “No”, or tap.</p>
+        }
         <div class="sheet-keys">
-            <button type="button" class="key" @onclick="() => _asking = null">Keep them</button>
-            <button type="button" class="key key-main" @onclick="() => Run(asking, confirmed: true)">@asking.Label</button>
+            <button type="button" class="key" @onclick="() => Run(PlatformCommands.No)">@PlatformCommands.No.Label</button>
+            <button type="button" class="key key-main" @onclick="() => Run(PlatformCommands.Yes)">@PlatformCommands.Yes.Label</button>
         </div>
     </Sheet>
 }
@@ -116,7 +123,6 @@
     private static readonly TimeSpan RestAfterCommand = TimeSpan.FromMilliseconds(700);
 
     private DotNetObjectReference<Shell>? _self;
-    private GameCommand? _asking;
     private GameCommand? _resting;
     private bool _ready, _tvOpen, _canFullScreen, _fullScreen;
 
@@ -134,9 +140,8 @@
         _ => $"Listening. Say {Suggestions}.",
     };
 
-    // The first phrase of each command is the one to teach. Those that could clear a game come last.
+    // The first phrase of each command is the one to teach.
     private string Suggestions => string.Join(" or ", Host.Commands
-        .OrderBy(c => c.ConfirmFirst)
         .Take(2)
         .Select(c => c.Phrases[0].Replace("{game}", Host.Game.Name))
         .Select(p => $"“{char.ToUpperInvariant(p[0])}{p[1..]}”"));
@@ -176,31 +181,21 @@
         return Run(command);
     }
 
-    private async Task Run(GameCommand command, bool confirmed = false)
+    private async Task Run(GameCommand command)
     {
         if (_resting == command)
             return;
 
-        _asking = null;
         var isGameCommand = Host.Session?.Commands.Contains(command) == true;
         if (isGameCommand)
             _ = Rest(command);
 
-        var outcome = await Host.RunAsync(command.Id, confirmed);
-        if (outcome.Result == CommandResult.NeedsConfirmation)
-            _asking = outcome.Command;
-
+        await Host.RunAsync(command.Id);
         await Js.InvokeVoidAsync("partyGameHelper.keepAwake", Host.Session is not null);
     }
 
     private void OnHeard(HeardWords heard) => _ = InvokeAsync(async () =>
     {
-        // Voice opens the same question as the button. Answering it takes a tap, so a misheard word can't clear a game.
-        if (heard.Outcome.Result == CommandResult.NeedsConfirmation)
-            _asking = heard.Outcome.Command;
-        else if (heard.Outcome.Result == CommandResult.Done)
-            _asking = null;
-
         StateHasChanged();
         await Js.InvokeVoidAsync("partyGameHelper.keepAwake", Host.Session is not null);
     });

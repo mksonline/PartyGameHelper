@@ -36,6 +36,32 @@ public class ScoreKeeperTests
         Assert.Empty(session.Wins);
     }
 
+    [Theory]
+    [InlineData("Announce the winners")]
+    [InlineData("Hey Tambola, are there any winners")]
+    [InlineData("who won first row")]
+    public void A_question_is_answered_and_never_saved(string said)
+    {
+        var session = new TambolaSession();
+        session.RecordWin(["Seema completed first row"]);
+        Assert.Equal("Seema completed first row.", session.RecordWin([said]));
+        Assert.Single(session.Wins);
+    }
+
+    [Theory]
+    [InlineData("the winners are Raj")]
+    [InlineData("Raj is the winner of the lucky star")]
+    [InlineData("winner Raj first row")]
+    [InlineData("first row is done by Raj")]
+    [InlineData("first row Raj")]
+    [InlineData("Raj took first row")]
+    public void An_announcement_is_never_taken_for_a_question(string said)
+    {
+        var session = new TambolaSession();
+        Assert.StartsWith("Saved.", session.RecordWin([said]));
+        Assert.Contains("Raj", Assert.Single(session.Wins));
+    }
+
     [Fact]
     public void Saves_a_win_once_and_can_take_it_back()
     {

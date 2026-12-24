@@ -74,6 +74,8 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
 
     public string RecordWin(IReadOnlyList<string> guesses)
     {
+        if (guesses.Count > 0 && Speech.Readings(guesses[0], ["Tambola"]).FirstOrDefault(TambolaScore.IsQuestion) is { } question)
+            return TambolaScore.Answer(question, _wins) is [var all] ? all : "Nothing was saved. Tap Winners to hear them all.";
         if (TambolaScore.Write(guesses, out var missingName) is not { } win)
             return missingName is null ? "Nothing was heard, so nothing was saved." : $"Who completed {missingName}? Say the name too.";
         if (_wins.Contains(win))

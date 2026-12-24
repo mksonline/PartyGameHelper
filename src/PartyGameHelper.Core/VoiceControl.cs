@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace PartyGameHelper.Core;
 
 public enum VoiceProblem
@@ -64,6 +66,14 @@ public sealed class VoiceControl : IVoiceListener, IDisposable
     private bool _microphoneOpen;
     private bool _personSpeaking;
     private bool _answering;
+    private IReadOnlyList<string> _now = [""];
+    private readonly List<IReadOnlyList<string>> _waiting = [];
+    private Action? _interrupt;
+    private long _answeredAt;
+    private GameCommand? _command;
+
+    /// <summary>Words that arrive this soon after a reply has begun were said before it, so they can't be the app hearing itself.</summary>
+    private static readonly TimeSpan AtOnce = TimeSpan.FromSeconds(0.3);
 
     public VoiceControl(GameHost host, IVoiceInput input)
     {
@@ -156,31 +166,106 @@ public sealed class VoiceControl : IVoiceListener, IDisposable
         _personSpeaking = false;
 
         // Words can still arrive just after the microphone was told to close.
-        // Recognizers can also hand over several sentences at once. Running them all would pick numbers that nobody hears.
-        if (!IsOn || IsDictating || _answering || _host.IsSpeaking || guesses.Count == 0)
+        if (!IsOn || IsDictating || guesses.Count == 0)
             return;
 
-        var heard = new HeardWords(guesses[0], new(CommandResult.NotAvailable));
+        // Recognizers can also hand over several sentences at once, such as "Prasun 5" and "Seema 6". Each gets its turn, so
+        // that every reply is heard. The same words again are only impatience.
+        var together = _answering || (_host.IsSpeaking && Stopwatch.GetElapsedTime(_answeredAt) < AtOnce);
+        if (!together)
+        {
+            if (_host.IsSpeaking)
+                return;
+
+            _now = [""];
+            _command = null;
+        }
+
+        // The microphone opens in the pauses of a long answer, and what is said there, such as "stop", can't wait for its end.
+        if (_answering && _host.IsReading && !_host.IsSpeaking)
+        {
+            _waiting.Clear();
+            _waiting.Add(guesses);
+            _interrupt?.Invoke();
+        }
+        else if (!_waiting.Append(_now).Any(w => PhraseMatcher.Normalize(w[0]) == PhraseMatcher.Normalize(guesses[0])) && _waiting.Count < 5)
+        {
+            _waiting.Add(guesses);
+        }
+
+        if (_answering)
+            return;
+
         _answering = true;
         try
         {
-            foreach (var guess in guesses)
+            while (_waiting.Count > 0)
             {
-                var outcome = await _host.HearAsync(guess);
-                if (outcome.Result == CommandResult.NotAvailable)
-                    continue;
+                await UntilQuietAsync();
+                if (!IsOn || IsDictating)
+                    break;
 
-                heard = new(guess, outcome);
-                break;
+                _now = _waiting[0];
+                _waiting.RemoveAt(0);
+                // "Next number" and "pick next" together still pick one number.
+                if (_command is null || !_now.Any(g => _host.CommandIn(g) == _command))
+                    _command = await AnswerAsync(_now);
             }
         }
         finally
         {
+            _waiting.Clear();
             _answering = false;
+            _answeredAt = Stopwatch.GetTimestamp();
+        }
+    }
+
+    private async Task UntilQuietAsync()
+    {
+        // In a pause of a long answer, the first words don't wait either.
+        if (!_host.IsSpeaking && _now[0].Length == 0)
+            return;
+
+        var quiet = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Check()
+        {
+            if (!(_host.IsSpeaking || _host.IsReading) || !IsOn || IsDictating)
+                quiet.TrySetResult();
+        }
+
+        _host.Changed += Check;
+        Changed += Check;
+        _interrupt = () => quiet.TrySetResult();
+        try
+        {
+            Check();
+            await quiet.Task;
+        }
+        finally
+        {
+            _host.Changed -= Check;
+            Changed -= Check;
+            _interrupt = null;
+        }
+    }
+
+    /// <returns>The command that ran, if it was one.</returns>
+    private async Task<GameCommand?> AnswerAsync(IReadOnlyList<string> guesses)
+    {
+        var heard = new HeardWords(guesses[0], new(CommandResult.NotAvailable));
+        foreach (var guess in guesses)
+        {
+            var outcome = await _host.HearAsync(guess);
+            if (outcome.Result == CommandResult.NotAvailable)
+                continue;
+
+            heard = new(guess, outcome);
+            break;
         }
 
         LastHeard = heard;
         Heard?.Invoke(heard);
+        return heard.Outcome.Command;
     }
 
     Task IVoiceListener.StoppedAsync(VoiceProblem problem)

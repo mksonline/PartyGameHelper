@@ -8,7 +8,8 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
     dotnet run --project src/PartyGameHelper.Server --launch-profile http
 
-Find your computer's address on the home Wi-Fi, such as 192.168.1.20. Your firewall may ask to allow the connection.
+The window shows the addresses to open, on this computer and on the home Wi-Fi, such as 192.168.1.20. Your firewall may
+ask to allow the connection.
 
 - Phone, iPhone or Android: open `http://192.168.1.20:5168`
 - TV: open `http://192.168.1.20:5168/tv` in its browser. On the phone, choose **Show on TV** and type the code.
@@ -102,6 +103,8 @@ Questions and scores are understood by the words in them, and one unknown word m
 understood, add it there first.
 
 - The microphone is closed until it is turned on, and while the app is speaking.
+- Sentences that arrive together, such as "Prasun 5" and "Seema 6", are answered one after the other. The same command
+  repeated runs once.
 - The phone's or browser's own speech service turns speech into words, and may send the sound over the internet to do it.
 - Browsers only open the microphone on an `https` address or on `localhost`, so voice does not work on a phone that
   opens the `http://192.168...` address above.
@@ -111,6 +114,8 @@ understood, add it there first.
 | Say | What happens |
 | --- | --- |
 | "Add player Manish", "Remove Prasun" | A player joins or leaves. "Add players Manish, Seema and Prasun" adds three. |
+| "Everyone gets 5", "Seema and Prasun got 5 each" | Gives several players the same score. |
+| "Rename Seema to Sima" | Corrects a name. |
 | "Prasun 5, Seema 6, Manish 7" | Fills in several scores of the current round. "Round 2, Prasun 5, Seema 6" names the round. One undo takes them all back. |
 | "Give Seema 7 points", "Take 3 points from Manish" | Adds to or takes from the score of that round. |
 | "Next round" | The next number follows by itself. Only the last round can be removed ("Remove last round"). |
@@ -129,7 +134,7 @@ goes back. Both also work on the TV.
 
 ## Winners
 
-Tap **Winners** to see who won what. Hold it for 3 seconds, say "Seema completed first row" and let go, and the
+Tap **Winners** to see and hear who won what. Hold it for 3 seconds, say "Seema completed first row" and let go, and the
 win is saved as text with the session. No sound is kept. The usual prizes get one standard wording, so "2nd line" is
 saved as "second row". Anything else is saved in the words that were used. "Who won what", "who completed first row"
 and "what did Seema win" are answered out loud.

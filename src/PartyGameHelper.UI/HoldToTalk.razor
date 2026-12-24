@@ -2,35 +2,29 @@
 @implements IDisposable
 @inject VoiceControl Voice
 
-<button type="button" class="key hold @(_pressed ? "is-down" : "")" data-hold
+<button type="button" class="key hold @(_pressed ? "is-down" : "") @(_pressed && !Voice.IsDictating ? "is-counting" : "")" data-hold
+        style="--hold-for: @((int)(HoldFor - ShortTap).TotalMilliseconds)ms; --hold-after: @((int)ShortTap.TotalMilliseconds)ms"
         @onpointerdown="Press" @onpointerup="Release" @onpointercancel="Release"
         @onkeydown="KeyDown" @onkeyup="Release" @onblur="Release" @onclick="Click"
         @oncontextmenu:preventDefault="true">
     @ChildContent
 </button>
 
-@if (_pressed && _showWait)
+@* Nothing pops up before the hold is complete, because until then it may still be a tap. The button fills up instead. *@
+@if (_pressed && Voice.IsDictating)
 {
     <div class="hold-note" role="status">
-        @if (Voice.IsDictating)
-        {
-            <strong>Listening</strong>
-            <span>@Prompt</span>
-        }
-        else
-        {
-            <strong>Keep holding to announce a winner</strong>
-            <span class="hold-wait" style="animation-duration: @((int)(HoldFor - ShortTap).TotalMilliseconds)ms"></span>
-        }
+        <strong>Listening</strong>
+        <span>@Prompt</span>
     </div>
 }
 
 @code {
-    /// <summary>Long enough that a tap doesn't show the wait.</summary>
+    /// <summary>How long before the button starts to fill, so that a tap doesn't show it.</summary>
     private static readonly TimeSpan ShortTap = TimeSpan.FromMilliseconds(300);
 
     private CancellationTokenSource? _held;
-    private bool _pressed, _showWait, _handled;
+    private bool _pressed, _handled;
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
@@ -54,13 +48,9 @@
 
         var held = _held = new CancellationTokenSource();
         _pressed = true;
-        _showWait = false;
         try
         {
-            await Task.Delay(ShortTap, held.Token);
-            _showWait = true;
-            StateHasChanged();
-            await Task.Delay(HoldFor - ShortTap, held.Token);
+            await Task.Delay(HoldFor, held.Token);
         }
         catch (OperationCanceledException)
         {

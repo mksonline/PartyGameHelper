@@ -11,6 +11,7 @@ namespace PartyGameHelper.Tests;
 public class WaysToSayItTests
 {
     private const string Picked = "12,5,47,90,33,8,61";
+    private const string Won = "\nPrasun completed four corners\nSeema completed first row";
 
     [Theory]
     [InlineData("Hey Tambola, what are last 5 digits")]
@@ -356,6 +357,174 @@ public class WaysToSayItTests
     public async Task Tambola_more_questions(string said, string answer) => Assert.Equal(answer, await Answer(said));
 
     [Theory]
+    [InlineData("Announce, the winners")]
+    [InlineData("Hey Tambola, Announce, the winners")]
+    [InlineData("Announce the winners, till now")]
+    [InlineData("Hey Tambola announce the winners till now")]
+    [InlineData("Say the Winners")]
+    [InlineData("Hey Tambola say the winners")]
+    [InlineData("Are there any winners")]
+    [InlineData("Hey Tambola are there any winners")]
+    [InlineData("announce winners")]
+    [InlineData("announce the winner")]
+    [InlineData("who are the winners")]
+    [InlineData("who all have won")]
+    [InlineData("who all won till now")]
+    [InlineData("who has won so far")]
+    [InlineData("did anybody win")]
+    [InlineData("did anyone win anything yet")]
+    [InlineData("do we have a winner")]
+    [InlineData("do we have any winners yet")]
+    [InlineData("have we got any winners")]
+    [InlineData("is there a winner")]
+    [InlineData("is there any winner so far")]
+    [InlineData("tell me about the winners")]
+    [InlineData("let me hear the winners")]
+    [InlineData("let us know the winners")]
+    [InlineData("let's hear the winners")]
+    [InlineData("let's hear it for the winners")]
+    [InlineData("please declare the winners")]
+    [InlineData("declare the winners")]
+    [InlineData("call out the winners")]
+    [InlineData("shout out the winners")]
+    [InlineData("read out the winners list")]
+    [InlineData("read the winner list")]
+    [InlineData("what's the winners list")]
+    [InlineData("show winners")]
+    [InlineData("winners")]
+    [InlineData("winners please")]
+    [InlineData("winners list please Tambola")]
+    [InlineData("the winners so far")]
+    [InlineData("list of winners")]
+    [InlineData("list of all winners up to now")]
+    [InlineData("list the prize winners")]
+    [InlineData("recite the winners")]
+    [InlineData("reveal the winners")]
+    [InlineData("remind me who won")]
+    [InlineData("remind us of the winners")]
+    [InlineData("can you remind me who the winners are")]
+    [InlineData("who took the prizes")]
+    [InlineData("who got the prizes")]
+    [InlineData("who got prizes")]
+    [InlineData("who bagged the prizes")]
+    [InlineData("who has claimed prizes")]
+    [InlineData("which prizes are gone")]
+    [InlineData("which prizes have been won")]
+    [InlineData("what prizes have been claimed")]
+    [InlineData("who are our lucky winners")]
+    [InlineData("who are the champions")]
+    [InlineData("name the winners")]
+    [InlineData("name all of the winners")]
+    [InlineData("give us the names of winners")]
+    [InlineData("I want to know who won")]
+    [InlineData("I would like to hear the winners")]
+    [InlineData("do you know who won")]
+    [InlineData("winner announcement")]
+    [InlineData("announce results")]
+    [InlineData("what are the results")]
+    [InlineData("announce the results so far")]
+    [InlineData("announce the winers")]
+    [InlineData("announce the winner's")]
+    [InlineData("announce the winners till date")]
+    [InlineData("announce the winners again")]
+    [InlineData("and the winners are")]
+    [InlineData("winners till now")]
+    [InlineData("who won till now")]
+    [InlineData("tell everyone who the winners are")]
+    [InlineData("any winner")]
+    [InlineData("any body won")]
+    [InlineData("anyone won yet")]
+    [InlineData("Tambola, who's winning")]
+    [InlineData("hey tambola winners")]
+    [InlineData("okay tambola who has won so far please")]
+    [InlineData("who else won")]
+    [InlineData("have there been any winners")]
+    [InlineData("may I know who won")]
+    [InlineData("who has completed what so far")]
+    [InlineData("is anybody a winner yet")]
+    [InlineData("winners in this session")]
+    [InlineData("who won in this session")]
+    [InlineData("winners of the game")]
+    [InlineData("what did everyone win")]
+    [InlineData("let everybody know the winners")]
+    [InlineData("speak out the winners")]
+    public async Task Tambola_winners(string said)
+    {
+        Assert.Equal("Eh! No winners recorded yet.", await Answer(said));
+        Assert.Equal("Prasun completed four corners. Seema completed first row.", await Answer(said, state: Picked + Won));
+    }
+
+    [Theory]
+    [InlineData("how many winners are there", "2 wins so far. Prasun completed four corners. Seema completed first row.")]
+    [InlineData("who was the last winner", "Seema completed first row.")]
+    [InlineData("who won first", "Prasun completed four corners.")]
+    [InlineData("Hey Tambola, who won first row till now", "Seema completed first row.")]
+    [InlineData("is the full house gone", "Nobody has completed full house yet.")]
+    [InlineData("did Seema win anything", "Seema completed first row.")]
+    public async Task Tambola_which_winner(string said, string answer) => Assert.Equal(answer, await Answer(said, state: Picked + Won));
+
+    [Theory]
+    [InlineData("Seema completed first row")]
+    [InlineData("Seema won")]
+    [InlineData("announce Raj completed full house")]
+    [InlineData("we have a winner")]
+    [InlineData("I am the winner")]
+    [InlineData("Raj wins")]
+    [InlineData("who won the match yesterday")]
+    [InlineData("who won the election")]
+    [InlineData("did India win the match")]
+    [InlineData("who is going to win")]
+    [InlineData("I hope I win")]
+    [InlineData("did you win")]
+    [InlineData("winner winner chicken dinner")]
+    [InlineData("everyone is a winner")]
+    [InlineData("she got the prize in school")]
+    [InlineData("who got the pizza")]
+    [InlineData("who wants tea")]
+    [InlineData("announce dinner")]
+    [InlineData("are there any chips left")]
+    [InlineData("are there any seats")]
+    [InlineData("say hello to everyone")]
+    [InlineData("who is there")]
+    [InlineData("list the snacks")]
+    [InlineData("how far have we got")]
+    [InlineData("what have we got")]
+    [InlineData("who got that")]
+    [InlineData("who took it")]
+    [InlineData("who's gone")]
+    [InlineData("are we done")]
+    [InlineData("is it finished")]
+    [InlineData("have you finished")]
+    [InlineData("is there any tea")]
+    [InlineData("who are the winners of the match")]
+    [InlineData("the winners of the world cup")]
+    [InlineData("winners of yesterday")]
+    [InlineData("who called first")]
+    [InlineData("who is first")]
+    [InlineData("what happened today")]
+    [InlineData("what do we do now")]
+    [InlineData("do we have any snacks")]
+    [InlineData("let me know when done")]
+    [InlineData("how many people are there")]
+    [InlineData("how many players")]
+    [InlineData("who came first")]
+    [InlineData("we have winners")]
+    [InlineData("is Raj among the winners")]
+    [InlineData("what a winner")]
+    [InlineData("nobody won")]
+    [InlineData("the winner takes it all")]
+    [InlineData("winners never quit")]
+    [InlineData("who has the winning ticket")]
+    [InlineData("who finished the cake")]
+    [InlineData("are you a winner")]
+    [InlineData("my team won")]
+    public async Task Tambola_talk_about_winning_is_left_alone(string said)
+    {
+        Assert.Null(await Answer(said));
+        Assert.Null(await Answer(said, state: Picked + Won));
+    }
+
+    [Theory]
     [InlineData("what is still left")]
     [InlineData("which ones haven't come yet")]
     public async Task Tambola_more_left(string said) 
@@ -375,6 +544,11 @@ public class WaysToSayItTests
     [InlineData("start from scratch", "tambola", "reset")]
     [InlineData("I am done playing", "tambola", "exit")]
     [InlineData("take me back to the home screen", "tambola", "exit")]
+    [InlineData("time for the next round", "score-board", "next-round")]
+    [InlineData("round over", "score-board", "next-round")]
+    [InlineData("this round is over", "score-board", "next-round")]
+    [InlineData("finish this round", "score-board", "next-round")]
+    [InlineData("end round", "score-board", "next-round")]
     [InlineData("start round 3", "score-board", "next-round")]
     [InlineData("on to round three", "score-board", "next-round")]
     [InlineData("round 3", "score-board", "next-round")]
@@ -415,6 +589,25 @@ public class WaysToSayItTests
     [InlineData("round 1 Prasun 1 Seema 0 Manish 8", "Prasun 1,3;Seema 0,;Manish 8,6")]
     [InlineData("5 for Prasun, 6 for Seema and nothing for Manish", "Prasun 5,5;Seema 2,6;Manish 4,0")]
     [InlineData("in round two Prasun scored minus 2 and Seema scored 10", "Prasun 5,-2;Seema 2,10;Manish 4,6")]
+    [InlineData("Raj is also playing", "+Raj")]
+    [InlineData("Raj will play", "+Raj")]
+    [InlineData("Raj will join us", "+Raj")]
+    [InlineData("let Raj play", "+Raj")]
+    [InlineData("Can Raj join us please", "+Raj")]
+    [InlineData("Seema has left", "-Seema")]
+    [InlineData("Seema quit", "-Seema")]
+    [InlineData("Seema is out of the game", "-Seema")]
+    [InlineData("everyone gets 5", "Prasun 5,5;Seema 2,5;Manish 4,5")]
+    [InlineData("everybody got 5 points", "Prasun 5,5;Seema 2,5;Manish 4,5")]
+    [InlineData("all players get 5", "Prasun 5,5;Seema 2,5;Manish 4,5")]
+    [InlineData("5 for everyone", "Prasun 5,5;Seema 2,5;Manish 4,5")]
+    [InlineData("everyone got 3 in round 1", "Prasun 3,3;Seema 3,;Manish 3,6")]
+    [InlineData("Seema and Prasun got 5 each", "Prasun 5,5;Seema 2,5;Manish 4,6")]
+    [InlineData("Seema and Prasun both got 5", "Prasun 5,5;Seema 2,5;Manish 4,6")]
+    [InlineData("Prasoon 6", "Prasun 5,6")]
+    [InlineData("person 6", "Prasun 5,6")]
+    [InlineData("Person, round 1, 9", "Prasun 9,3")]
+    [InlineData("Seema 5, Seema 5", "Seema 2,5")]
     public async Task Score_board_more_changes(string said, string expected)
     {
         var host = await Playing("score-board", "2\nPrasun|5,3\nSeema|2,\nManish|4,6");
@@ -435,6 +628,29 @@ public class WaysToSayItTests
     }
 
     [Theory]
+    [InlineData("rename Seema to Sima")]
+    [InlineData("change Seema's name to Sima")]
+    [InlineData("change the name of Seema to Sima")]
+    [InlineData("Seema's name is Sima")]
+    public async Task Score_board_renames(string said)
+    {
+        var host = await Playing("score-board", "2\nPrasun|5,3\nSeema|2,");
+        await host.HearAsync(said);
+        Assert.Equal([2, null], Board(host).Named("Sima")!.Scores);
+        Assert.Null(Board(host).Named("Seema"));
+    }
+
+    [Fact]
+    public async Task Score_board_adds_several_players_and_removes_this_round()
+    {
+        var host = await Playing("score-board", "2\nPrasun|5,3\nSeema|2,");
+        await host.HearAsync("add Raj, Asha and Ben");
+        Assert.Equal(["Prasun", "Seema", "Raj", "Asha", "Ben"], Board(host).Players.Select(p => p.Name));
+        await host.HearAsync("cancel this round");
+        Assert.Equal(1, Board(host).Rounds);
+    }
+
+    [Theory]
     [InlineData("who's the champion", "Manish is winning, with 10 points.")]
     [InlineData("who is losing badly", "Seema is last, with 2 points. Go, Seema, go!")]
     [InlineData("how much did Manish score last round", "Manish scored 6 in round 2.")]
@@ -444,12 +660,21 @@ public class WaysToSayItTests
     [InlineData("tell me how much Manish has", "Manish scored 10.")]
     [InlineData("how did everyone do in round 2", "Round 2. Manish, 6. Prasun, 3.")]
     [InlineData("what's Manish on", "Manish scored 10.")]
+    [InlineData("announce the winner", "Manish is winning, with 10 points.")]
+    [InlineData("Hey Score Board, announce the winners till now", "Manish is winning, with 10 points.")]
+    [InlineData("are there any winners", "Manish is winning, with 10 points.")]
+    [InlineData("declare the winner", "Manish is winning, with 10 points.")]
+    [InlineData("who hasn't scored yet", "Seema has no score in round 2 yet.")]
+    [InlineData("who is left in this round", "Seema has no score in round 2 yet.")]
+    [InlineData("who hasn't scored in round 1", "Everybody has a score in round 1.")]
     public async Task Score_board_more_questions(string said, string answer) =>
         Assert.Equal(answer, await Answer(said, "score-board", "2\nPrasun|5,3\nSeema|2,\nManish|4,6"));
 
     [Theory]
     [InlineData("where do we stand")]
     [InlineData("show me the leaderboard")]
+    [InlineData("the score")]
+    [InlineData("rankings")]
     public async Task Everyones_score(string said) =>
         Assert.StartsWith("After 2 rounds.", await Answer(said, "score-board", "2\nPrasun|5,3\nSeema|2,\nManish|4,6"));
 
@@ -466,7 +691,7 @@ public class WaysToSayItTests
             "Prasun will be back in 5 minutes", "Seema go next", "who is hungry", "add more ice", "add sugar", "put it in", "put milk in", "remove your shoes",
             "Manish turned 30", "one more round of drinks", "call Manish at 5", "Prasun don't cheat", "take Seema home", "Seema left her phone", "she is joining",
             "he wants to play", "Everyone is joining", "Seema and Manish have 2 kids", "Prasun is 40 and Seema is 38", "go on", "keep going", "I am leaving",
-            "tell everyone dinner is ready", "round of applause", "I didn't hear the next question", "I missed the next round", "number", "Prasun and Seema are number 1",
+            "tell everyone dinner is ready", "everyone wants 5", "everybody have 2 samosas", "all 5 of us are here", "both of you come here", "can you join", "let me play", "the music will play", "my name is Raj", "Raj will play cricket", "who left", "who left the door open", "any biscuits left", "the winner takes it all", "add salt and pepper", "that person is tall", "one person is missing", "who is that person", "round of applause", "I didn't hear the next question", "I missed the next round", "number", "Prasun and Seema are number 1",
         ])
         {
             var host = await Playing(game, state);

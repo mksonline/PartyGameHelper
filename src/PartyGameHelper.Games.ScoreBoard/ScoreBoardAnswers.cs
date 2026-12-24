@@ -32,11 +32,15 @@ public static class ScoreBoardAnswers
         "know", "me", "us", "the", "a", "of", "for", "at", "is", "are", "was", "were", "be", "has", "have", "had", "did", "does", "do", "s",
         "tell", "say", "speak", "read", "list", "announce", "give", "show", "repeat", "out", "loud", "so", "far", "now", "right", "currently",
         "in", "on", "by", "and", "with", "this", "that", "game", "till", "until", "again", "their", "his", "her", "one", "please", "come", "coming", "came", "played", "playing", "play", "there", "people", "names", "get", "much", "we", "it", "beating", "number", "badly", "where", "far",
+        "declare", "reveal", "name", "any", "anyone", "anybody", "date", "yet",
     ];
 
-    private static readonly HashSet<string> Placing = ["position", "place", "rank", "ranked", "ranking", "placed", "standing", "stand", "stands"];
+    private static readonly HashSet<string> Placing = ["position", "place", "places", "rank", "ranks", "ranked", "ranking", "rankings", "placed", "standing", "stand", "stands"];
 
-    private static readonly HashSet<string> Vocabulary = [.. Known, .. Placing, .. ScoreBoardWords.Ordinals.Skip(1), "round", "rounds"];
+    /// <summary>"Who hasn't scored yet" and "who is left in this round".</summary>
+    private static readonly HashSet<string> Missing = ["hasnt", "havent", "missing", "pending", "remaining", "left"];
+
+    private static readonly HashSet<string> Vocabulary = [.. Known, .. Placing, .. Missing, .. ScoreBoardWords.Ordinals.Skip(1), "round", "rounds"];
 
     /// <returns>
     /// What to say, in parts with a short pause between them, and the moment it makes. Null when it wasn't a question for this board.
@@ -55,6 +59,7 @@ public static class ScoreBoardAnswers
             Topic.RoundWinner or Topic.RoundLoser or Topic.RoundScores => InRound(topic, round!.Value, board),
             Topic.WhichRound => ([$"This is round {board.Rounds}."], null),
             Topic.Players => Playing(board),
+            Topic.NotScored => NotScored(round!.Value, board),
             _ => null,
         };
     }
@@ -64,7 +69,7 @@ public static class ScoreBoardAnswers
 
     private enum Topic
     {
-        SomethingElse, OnePlayer, Position, Winning, Losing, Everyone, InPlace, RoundWinner, RoundLoser, RoundScores, WhichRound, Players,
+        SomethingElse, OnePlayer, Position, Winning, Losing, Everyone, InPlace, RoundWinner, RoundLoser, RoundScores, WhichRound, Players, NotScored,
     }
 
     /// <summary>The number is a round, or for <see cref="Topic.InPlace"/> a place.</summary>
@@ -94,6 +99,10 @@ public static class ScoreBoardAnswers
             break;
         }
 
+        if (player is null && words is ["who" or "whos" or "whose" or "which" or "anyone" or "anybody", ..] && words.Any(Missing.Contains)
+            && words is not ["who", "left"] && words.All(w => Known.Contains(w) || Missing.Contains(w) || w is "whose" or "still"))
+            return (Topic.NotScored, null, round ?? board.Rounds);
+
         if (words.Count == 0 || !words.All(w => Known.Contains(w) || Placing.Contains(w)))
             return default;
 
@@ -115,7 +124,8 @@ public static class ScoreBoardAnswers
         if (words.Contains("you") && !words.Any(w => w is "can" or "could" or "would" or "will"))
             return default;
 
-        var asksWho = words.Any(w => w is "who" or "whos" or "which" or "what" or "whats" or "tell" or "say" or "show");
+        var asksWho = words.Any(w => w is "who" or "whos" or "which" or "what" or "whats" or "tell" or "say" or "show"
+            or "announce" or "declare" or "reveal" or "name" or "any" or "anyone" or "anybody");
         if (round is not null)
             return asksWho && bottom ? (Topic.RoundLoser, null, round) : asksWho && top ? (Topic.RoundWinner, null, round)
                 : scoring || (words[0] == "how" && words.Contains("do")) ? (Topic.RoundScores, null, round) : default;
@@ -131,7 +141,7 @@ public static class ScoreBoardAnswers
         if (words.Contains("playing") || (words.Any(w => w is "player" or "players" or "people" or "names") && !scoring && !words.Contains("coming")))
             return asksWho || words.Any(w => w is "how" or "list" or "read" or "all") ? (Topic.Players, null, null) : default;
 
-        return (scoring || words.Any(Placing.Contains)) && (asksWho || words.Any(Everyone.Contains) || words.Count == 1 || words[0] == "where") ? (Topic.Everyone, null, null) : default;
+        return (scoring || words.Any(Placing.Contains)) && (asksWho || words.Any(Everyone.Contains) || words.Count(w => w != "the") == 1 || words[0] == "where") ? (Topic.Everyone, null, null) : default;
     }
 
     private static string Position(Player player, ScoreBoardSession board) =>
@@ -163,6 +173,17 @@ public static class ScoreBoardAnswers
         var those = scored.Where(p => p.Scores[round - 1] == wanted).ToList();
         return ([$"{Names(those)} {(topic == Topic.RoundWinner ? "won" : "had the least in")} round {round}, with {ScoreBoardSession.Spoken(wanted)}."],
             new(topic == Topic.RoundWinner ? MomentKind.Good : MomentKind.SoSo, those[0].Character));
+    }
+
+    private static (IReadOnlyList<string>, Moment?) NotScored(int round, ScoreBoardSession board)
+    {
+        if (board.Players.Count == 0)
+            return Nothing(board);
+        if (round < 1 || round > board.Rounds)
+            return ([$"There is no round {round} yet."], null);
+
+        var waiting = board.Players.Where(p => p.Scores[round - 1] is null).ToList();
+        return ([waiting.Count == 0 ? $"Everybody has a score in round {round}." : $"{Names(waiting)} {(waiting.Count == 1 ? "has" : "have")} no score in round {round} yet."], null);
     }
 
     private static (IReadOnlyList<string>, Moment?) Playing(ScoreBoardSession board)

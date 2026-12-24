@@ -1,4 +1,5 @@
 using PartyGameHelper.Core;
+using PartyGameHelper.Server;
 using PartyGameHelper.UI;
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -27,6 +28,19 @@ public class HomeNetworkTests
     [InlineData("192.168.1.20@8.8.8.8")]
     [InlineData("192.168.1.20:80:80")]
     public void Anything_else_is_refused(string typed) => Assert.Null(HomeNetwork.Read(typed));
+
+    [Fact]
+    public void The_server_shows_addresses_that_can_be_opened()
+    {
+        var message = StartMessage.Write(["http://0.0.0.0:5168"], ["192.168.1.20"]);
+        Assert.Contains("http://localhost:5168", message);
+        Assert.Contains("http://192.168.1.20:5168/tv", message);
+        Assert.DoesNotContain("0.0.0.0", message);
+    }
+
+    [Fact]
+    public void The_server_offers_no_phone_address_when_only_this_computer_can_connect() =>
+        Assert.DoesNotContain("Phone:", StartMessage.Write(["http://localhost:5168"], ["192.168.1.20"]));
 
     [Fact]
     public async Task The_android_apps_connection_shows_the_game_and_gets_the_tvs_buttons()

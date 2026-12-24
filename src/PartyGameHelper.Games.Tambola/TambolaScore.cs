@@ -34,19 +34,32 @@ public static class TambolaScore
     ];
 
     private static readonly HashSet<string> Winning =
-        ["won", "win", "wins", "winning", "completed", "complete", "got", "claimed", "finished", "done"];
+        ["won", "win", "wins", "winning", "completed", "complete", "got", "claimed", "finished", "done", "took", "taken", "gone", "bagged"];
 
-    private static readonly HashSet<string> Asking = ["who", "what", "which", "did", "has", "anyone", "anybody", "somebody", "someone"];
-    private static readonly HashSet<string> Naming = ["winner", "winners", "score", "scores"];
+    /// <summary>Said about much else too, so these only count next to a prize or the word "prize".</summary>
+    private static readonly HashSet<string> Taking = ["got", "finished", "done", "took", "taken", "gone", "bagged"];
+
+    private static readonly HashSet<string> Asking = ["who", "what", "which", "did", "has", "anyone", "anybody", "somebody", "someone", "many"];
+    private static readonly HashSet<string> Naming = ["winner", "winners", "score", "scores", "results", "champion", "champions"];
+
+    /// <summary>What recognizers write for "winner" and "winners".</summary>
+    private static readonly Dictionary<string, string> Misheard = new()
+    {
+        ["winer"] = "winner", ["winers"] = "winners", ["winner's"] = "winners", ["winner’s"] = "winners", ["vinner"] = "winner", ["vinners"] = "winners",
+    };
+
+    private static readonly HashSet<string> Latest = ["last", "latest", "recent"];
 
     /// <summary>One word outside these, the prizes and the saved winners means the sentence was about something else.</summary>
     private static readonly HashSet<string> Known =
     [
-        .. Winning, .. Asking, .. Naming,
+        .. Winning, .. Taking, .. Asking, .. Naming, .. Latest,
         "can", "could", "would", "will", "you", "i", "want", "to", "hear", "know", "me", "us", "the", "a", "of", "s",
         "is", "are", "was", "were", "been", "have", "had", "all", "every", "everyone", "anything", "so", "far", "until", "now", "and", "in", "this",
         "tell", "say", "speak", "read", "list", "announce", "give", "show", "repeat", "out", "loud", "up", "again",
         "name", "names", "prize", "prizes", "any", "keeper", "game", "whats", "yet",
+        "we", "our", "do", "let", "for", "with", "about", "there", "be", "how", "people", "players", "else", "till", "date", "today", "tonight", "currently", "body",
+        "declare", "call", "shout", "recite", "reveal", "remind", "present", "announcement", "announcements", "lucky", "session", "round", "recorded", "saved", "most", "first",
     ];
 
     /// <summary>Writes the win as a standard sentence, using the first guess that names a usual prize.</summary>
@@ -79,6 +92,9 @@ public static class TambolaScore
             : null;
     }
 
+    /// <summary>True for a question such as "who won", which must not be saved as a win.</summary>
+    public static bool IsQuestion(string words) => Answer(words, []) is not null;
+
     /// <returns>What to say, in parts with a short pause between them, or null when it wasn't a question about winners.</returns>
     public static IReadOnlyList<string>? Answer(string question, IReadOnlyList<string> wins)
     {
@@ -90,24 +106,51 @@ public static class TambolaScore
                 words[i] = "won";
         }
 
+        words = [.. words.Select(w => Misheard.GetValueOrDefault(w, w))];
+
         var prize = FindPrize([.. words]);
         if (prize is { } found)
             words.RemoveRange(found.Start, found.Length);
 
         // "Did you win?" is meant for someone in the room.
-        if (words.Contains("you") && !words.Any(w => w is "can" or "could" or "would" or "will"))
+        if (words.Contains("you") && !words.Any(w => w is "can" or "could" or "would" or "will" or "know"))
+            return null;
+
+        // "We have a winner!" tells something. It doesn't ask.
+        if ((words is ["what", "a", ..] || words is ["we" or "i" or "you" or "he" or "she" or "they" or "everyone" or "everybody" or "this", "have" or "are" or "am" or "is" or "got", ..])
+            && !words.Any(w => w is "any" or "who" or "which") && !(words[0] != "what" && words.Contains("what")))
             return null;
 
         var names = words.Where(w => !Known.Contains(w)).ToArray();
-        var asksWho = words.Any(Naming.Contains) || (words is ["any", ..] && words.Any(Winning.Contains)) || (words.Any(Asking.Contains) && words.Any(Winning.Contains));
-        if (!asksWho && !(prize is not null && words.Contains("who")))
+        var aboutPrizes = prize is not null || words.Any(w => w is "prize" or "prizes");
+        var asks = words.Any(Asking.Contains) || words is ["any" or "is" or "are" or "was" or "were" or "have", ..];
+        var asksWho = words.Any(Naming.Contains)
+            || (asks && words.Any(w => Taking.Contains(w) ? aboutPrizes : Winning.Contains(w)))
+            || (prize is not null && words.Contains("who"));
+        if (!asksWho)
             return null;
+
+        // One odd word can't change what "winners" asks for, unless it says whose, as in "the winners of the match", or who,
+        // as in "the winners are Raj".
+        if (names is [var odd] && words.Contains("winners") && words is not [.., "are" or "is", _] && !words.Any(w => w is "of" or "in" or "at" or "from")
+            && !wins.Any(win => Split(PhraseMatcher.Normalize(win)).Contains(odd)))
+            names = [];
 
         var matches = wins.Where(win =>
         {
             var said = Split(PhraseMatcher.Normalize(win));
             return names.All(said.Contains) && (prize is null || Mentions(said, prize.Value.Prize));
         }).ToArray();
+
+        if (matches.Length > 0 && prize is null && names.Length == 0)
+        {
+            if (words.Any(Latest.Contains))
+                return InParts([matches[^1]]);
+            if (words.Contains("first"))
+                return InParts([matches[0]]);
+            if (words.Contains("many"))
+                return InParts([$"{matches.Length} {(matches.Length == 1 ? "win" : "wins")} so far", .. matches]);
+        }
 
         if (matches.Length > 0)
             return InParts(matches);

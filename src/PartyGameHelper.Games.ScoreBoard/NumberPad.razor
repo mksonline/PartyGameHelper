@@ -3,7 +3,8 @@
 <Sheet Title="@Title" OnClose="OnClose" OnKey="Key">
     <div class="pad">
         <output class="pad-shown" aria-live="polite">@(_typed.Length == 0 ? "0" : _typed.Replace('-', '−'))</output>
-        <div class="pad-keys" @onfocusin="() => _onKey = true" @onfocusout="() => _onKey = false">
+        @* A click must not move the focus to a digit, or Enter would press that digit again instead of saving. *@
+        <div class="pad-keys" @onmousedown="() => { }" @onmousedown:preventDefault @onfocusin="() => _onKey = true" @onfocusout="() => _onKey = false">
             @foreach (var digit in "123456789")
             {
                 <button type="button" class="key" @onclick="() => Type(digit)">@digit</button>

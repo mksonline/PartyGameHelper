@@ -18,15 +18,20 @@
             }
         </ul>
     }
-    <p>To add one by voice, exit this window and hold the Winners button for 3 seconds.</p>
-
-    <form @onsubmit="AddTyped">
-        <label for="typed-win">Or type who won</label>
-        <div class="typed">
-            <input id="typed-win" class="plain" autocomplete="off" maxlength="120" placeholder="Seema completed first row" @bind="_typed" />
-            <button type="submit" class="key">Save</button>
-        </div>
-    </form>
+    @if (_typing)
+    {
+        <form @onsubmit="AddTyped">
+            <label for="typed-win">Type who won</label>
+            <div class="typed">
+                <input id="typed-win" class="plain" autocomplete="off" maxlength="120" placeholder="Seema completed first row" @bind="_typed" />
+                <button type="submit" class="key">Save</button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <p class="wins-hint">To record a winner, hold the Winners button for 3 seconds, or <button type="button" @onclick="() => _typing = true">type it</button>.</p>
+    }
 
     <div class="sheet-keys">
         @if (Score.Wins.Count > 0 && !Host.Muted)
@@ -39,6 +44,7 @@
 
 @code {
     private string _typed = "";
+    private bool _typing;
 
     [Parameter, EditorRequired] public IScoreKeeper Score { get; set; } = null!;
     [Parameter] public EventCallback OnClose { get; set; }

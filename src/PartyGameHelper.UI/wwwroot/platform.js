@@ -30,8 +30,10 @@ window.partyGameHelper = {
         ears.onspeechstart = () => { if (this.ears === ears) page.invokeMethodAsync('SpeechStarted'); };
         ears.onresult = e => {
             failures = 0;
+            // Checked once, because the reply to the first sentence closes the microphone before the next one is handed over.
+            if (this.ears !== ears) return;
             for (let i = e.resultIndex; i < e.results.length; i++)
-                if (e.results[i].isFinal && this.ears === ears)
+                if (e.results[i].isFinal)
                     page.invokeMethodAsync('Heard', Array.from(e.results[i], guess => guess.transcript));
         };
         ears.onerror = e => {

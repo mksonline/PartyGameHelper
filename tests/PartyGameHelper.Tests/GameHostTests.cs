@@ -102,6 +102,9 @@ public class GameHostTests
     [InlineData("Pick next number")]
     [InlineData("Next")]
     [InlineData("Next Please!")]
+    [InlineData("Pick the next one")]
+    [InlineData("Give me the next number")]
+    [InlineData("Another number, please")]
     public async Task Spoken_words_pick_a_number(string words)
     {
         var host = await NewHost();

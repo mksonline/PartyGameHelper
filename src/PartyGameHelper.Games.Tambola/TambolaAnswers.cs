@@ -23,7 +23,7 @@ public static class TambolaAnswers
         "was", "were", "is", "are", "be", "been", "has", "have", "had", "did", "that", "it", "we", "just",
         "number", "numbers", "all", "every", "last", "latest", "previous", "recent", "current", "first",
         "how", "many", "left", "remaining", "so", "far", "from", "start", "beginning", "end", "till", "until", "now",
-        "again", "loud", "in", "order", "game",
+        "again", "loud", "in", "order", "game", "not", "yet", "s",
     ];
 
     private static readonly string[] Units =
@@ -67,6 +67,12 @@ public static class TambolaAnswers
         if (last || first)
             return Some(picked, number ?? 1, first);
 
+        if (saysNumber && words.Any(w => w is "left" or "remaining" or "not"))
+        {
+            var left = Enumerable.Range(1, TambolaSession.Highest).Except(picked).ToArray();
+            return left.Length == 0 ? NoneLeft : InParts($"{Count(left.Length)} left", left);
+        }
+
         if (!words.Contains("all") && !words.Contains("every") && !(words.Contains("numbers") && saysPicked))
             return null;
 
@@ -74,6 +80,8 @@ public static class TambolaAnswers
         return picked.Count == 0 ? NonePicked
             : InParts($"{Count(picked.Count)} picked{(backwards ? ", newest first" : "")}", backwards ? picked.Reverse() : picked);
     }
+
+    public static readonly string[] NoneLeft = [$"All {TambolaSession.Highest} numbers have been picked."];
 
     private static readonly string[] NonePicked = ["No numbers have been picked yet."];
 

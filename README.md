@@ -86,7 +86,7 @@ ask first, and "Yes", "No" or a tap answers. A command asks by having a `Questio
 (`PlatformCommands` and the game's own session), and a game lists how its name gets misheard in `NameMishearings`.
 
 It also answers questions, such as "what was the last number", "say last 4 numbers", "say all numbers",
-"how many numbers are left" and "was 47 picked". A long answer stops at "Stop", which is heard in the pause after
+"how many numbers are left", "which numbers are left" and "was 47 picked". A long answer stops at "Stop", which is heard in the pause after
 every ten numbers, or at a tap. A game answers questions in `IGameSession.Answer`.
 
 - The microphone is closed until it is turned on, and while the app is speaking.

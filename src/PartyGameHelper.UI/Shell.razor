@@ -277,7 +277,7 @@
         <button type="button" class="key" disabled="@(!session.HasProgress)" title="@PlatformCommands.Reset.Label" @onclick="() => Run(PlatformCommands.Reset)"><KeyFace Label="@PlatformCommands.Reset.Label" Icon="@PlatformCommands.Reset.Icon" /></button>
         @if (session is IScoreKeeper)
         {
-            <HoldToTalk Prompt="Say “Seema completed first row”, then let go." OnWords="AddWinner" OnTap="() => _scoreOpen = true"><KeyFace Label="Winners" Icon="@Trophy" /></HoldToTalk>
+            <HoldToTalk Prompt="Say “Seema completed first row”, then let go." OnWords="AddWinner" OnTap="() => (_scoreOpen, _scoreNote) = (true, null)"><KeyFace Label="Winners" Icon="@Trophy" /></HoldToTalk>
         }
         <button type="button" class="key" title="@PlatformCommands.Exit.Label" @onclick="() => Run(PlatformCommands.Exit)"><KeyFace Label="@PlatformCommands.Exit.Label" Icon="@PlatformCommands.Exit.Icon" /></button>
     </div>;

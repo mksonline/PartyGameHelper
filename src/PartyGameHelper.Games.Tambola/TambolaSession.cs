@@ -12,7 +12,8 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
     public static readonly GameCommand PickNext = new("pick-next", "Pick Next",
     [
         "pick next number", "pick the next number", "pick next", "pick a number", "pick number",
-        "next", "next number", "next one", "call next",
+        "next", "next number", "the next number", "next one", "pick the next one", "call next",
+        "another number", "pick another number", "one more number", "give me the next number", "give me a number",
     ], Icon: "M5 4.5v15L15.5 12zM19 4.5v15");
 
     /// <summary>Keeps the saved text well under what the TV accepts.</summary>
@@ -92,6 +93,10 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
 
     public IReadOnlyList<string>? Answer(string question)
     {
+        // The command itself can't run any more, and silence would seem like a fault.
+        if (IsOver && PhraseMatcher.Match(question, [""], [PickNext]) is not null)
+            return TambolaAnswers.NoneLeft;
+
         if (TambolaScore.Answer(question, _wins) is not { } winners)
             return TambolaAnswers.To(question, _picked);
 

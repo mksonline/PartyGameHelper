@@ -21,6 +21,10 @@ public class TambolaAnswersTests
     [InlineData("say the last twenty five numbers", "Only 6 numbers picked. 12, 5, 47, 90, 33, 8.")]
     [InlineData("tell me the first 2 numbers", "The first 2 numbers. 12, 5.")]
     [InlineData("how many numbers are left", "6 picked, 84 left.")]
+    [InlineData("what's the last number", "The last number was 8.")]
+    [InlineData("which number was picked last", "The last number was 8.")]
+    [InlineData("what is the current number", "The last number was 8.")]
+    [InlineData("how many numbers have been picked", "6 picked, 84 left.")]
     [InlineData("was 47 picked", "Yes, 47 was picked.")]
     [InlineData("has number forty eight been called", "No, 48 has not been picked.")]
     public void Answers(string question, string answer) => Assert.Equal([answer], TambolaAnswers.To(question, Picked)!);
@@ -35,6 +39,28 @@ public class TambolaAnswersTests
     [InlineData("I want all of it")]
     [InlineData("47")]
     public void Leaves_other_talk_alone(string words) => Assert.Null(TambolaAnswers.To(words, Picked));
+
+    [Theory]
+    [InlineData("which numbers are left")]
+    [InlineData("say all the remaining numbers")]
+    [InlineData("tell me the numbers not picked yet")]
+    [InlineData("which numbers have not been called")]
+    public void Reads_the_numbers_that_are_left(string question)
+    {
+        int[] picked = [.. Enumerable.Range(1, 87)];
+        Assert.Equal(["3 numbers left. 88, 89, 90."], TambolaAnswers.To(question, picked)!);
+        Assert.Equal(["All 90 numbers have been picked."], TambolaAnswers.To(question, [.. Enumerable.Range(1, 90)])!);
+    }
+
+    [Fact]
+    public void Says_so_when_asked_for_a_number_after_the_last_one()
+    {
+        var session = new TambolaSession();
+        Assert.Null(session.Answer("next please"));
+        while (!session.IsOver)
+            session.Run("pick-next");
+        Assert.Equal(["All 90 numbers have been picked."], session.Answer("next please")!);
+    }
 
     [Fact]
     public void Says_so_when_nothing_is_picked() =>

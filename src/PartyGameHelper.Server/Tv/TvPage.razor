@@ -1,4 +1,5 @@
 @using PartyGameHelper.Core
+@using PartyGameHelper.UI
 @inject IEnumerable<IGame> Games
 
 <!DOCTYPE html>
@@ -22,6 +23,15 @@
         <p>On your phone, choose Show on TV and type</p>
         <p class="tv-code">@Code</p>
     </section>
+    <nav id="games" aria-label="All games" hidden>
+        <h1>Party Games Helper</h1>
+        <div class="games">
+            @foreach (var game in Games)
+            {
+                <GameCard Game="game" data-command="@PlatformCommands.Choose(game).Id" />
+            }
+        </div>
+    </nav>
     <nav id="home" aria-label="Start" hidden>
         @foreach (var game in Games)
         {
@@ -29,13 +39,7 @@
         }
         <button type="button" class="key key-main" data-command="@PlatformCommands.OpenLast.Id">@PlatformCommands.OpenLast.Label</button>
         <button type="button" class="key" data-command="@PlatformCommands.StartNew.Id">@PlatformCommands.StartNew.Label</button>
-        @if (Games.Count() > 1)
-        {
-            @foreach (var game in Games)
-            {
-                <button type="button" class="key" data-command="@PlatformCommands.Choose(game).Id" data-not-game="@game.Id">Go to @game.Name</button>
-            }
-        }
+        <button type="button" class="key" data-command="@PlatformCommands.AllGames.Id">@PlatformCommands.AllGames.Label</button>
     </nav>
     @* Outside the board, so a remote stays on the same button when the board is drawn again. *@
     <nav id="keys" aria-label="Game buttons" hidden>

@@ -34,12 +34,12 @@
         byId('burst').innerHTML = update.burst;
         byId('waiting').hidden = true;
         byId('keys').hidden = !playing;
-        byId('home').hidden = playing;
+        // Only a game's start screen can go back to all games.
+        var chosen = update.commands.indexOf('all-games') >= 0;
+        byId('home').hidden = playing || !chosen;
+        byId('games').hidden = playing || chosen;
         each(document.querySelectorAll('[data-game]'), function (part) {
             part.hidden = part.getAttribute('data-game') !== update.game;
-        });
-        each(document.querySelectorAll('[data-not-game]'), function (part) {
-            part.hidden = part.getAttribute('data-not-game') === update.game;
         });
         byId('winners-key').hidden = !update.wins;
         if (!playing || !update.wins) byId('winners').hidden = true;

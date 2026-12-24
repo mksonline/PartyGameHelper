@@ -1,0 +1,28 @@
+@* The palace in small, for the game's card. A narrow card cuts the wall off at both ends, so it runs on past the middle. *@
+
+<svg viewBox="0 0 262 112" preserveAspectRatio="xMidYMid slice" font-weight="700" text-anchor="middle">
+    <circle cx="131" cy="35" r="33" fill="#f8e7b8" opacity=".12" />
+    <circle cx="131" cy="35" r="28" fill="#fdf3d3" />
+    <text x="131" y="48" font-size="38" fill="#c22a1e">47</text>
+    <g fill="#3b8391"><path d="M118 74a13 13 0 0126 0zM59 74a9 9 0 0118 0zM185 74a9 9 0 0118 0z" /></g>
+    <path d="M-60 74h382v40H-60z" fill="#2b6d7c" />
+    <path d="M-60 74h382v3.5H-60z" fill="#4b96a3" />
+    @for (var i = -4; i <= 4; i++)
+    {
+        var number = 47 + i;
+        var x = 131 + i * 32;
+        var (window, sill, ink) = number == 47 ? ("#fffbe9", "#84160c", "#c22a1e") : Picked.Contains(number) ? ("#ffbe45", "#a35e00", "#442100") : ("#0a2938", "#67afb9", "#a9d0d5");
+        <g>
+            <path d="@Window(x, 1.5)" fill="@sill" />
+            <path d="@Window(x, 0)" fill="@window" stroke="@(number == 47 ? "#e8402f" : "none")" stroke-width="2" />
+            <text x="@x" y="102" font-size="19" fill="@ink">@number</text>
+        </g>
+    }
+</svg>
+
+@code {
+    private static readonly int[] Picked = [44, 46, 49, 51];
+
+    private static string Window(int x, double lower) =>
+        FormattableString.Invariant($"M{x - 14} {107 + lower}v-14q0-10 14-10t14 10v14z");
+}

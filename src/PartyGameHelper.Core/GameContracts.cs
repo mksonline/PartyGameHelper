@@ -37,6 +37,12 @@ public interface IGame
     /// </summary>
     Type BoardView { get; }
 
+    /// <summary>
+    /// Razor component without parameters that draws the picture on the game's card, on the phone and on the TV.
+    /// It fills a wide box whose shape changes, so keep what matters in the middle. Null for a card with only the name.
+    /// </summary>
+    Type? Thumbnail => null;
+
     /// <summary>Stylesheet for <see cref="BoardView"/>, relative to the site root.</summary>
     string StyleSheet { get; }
 

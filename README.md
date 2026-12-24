@@ -49,7 +49,8 @@ sound and the TV come from the platform, so a new game gets them without extra w
 1. Create a Razor class library that refers to `PartyGameHelper.Core`.
 2. Implement `IGame` and `IGameSession`, and draw the board in a Razor component that takes `State` and `Controls`.
    A board that people tap to fill in also implements `IEditableBoard`.
-3. Register it beside `TambolaGame` in `Program.cs` of `PartyGameHelper.Web` and `PartyGameHelper.Server`, and in `MauiProgram.cs`.
+3. Draw the picture for its card in a second component, `IGame.Thumbnail`. Without one, the card shows only the name.
+4. Register it beside `TambolaGame` in `Program.cs` of `PartyGameHelper.Web` and `PartyGameHelper.Server`, and in `MauiProgram.cs`.
 
 ## Cartoon theme
 
@@ -105,7 +106,8 @@ A cell that nobody has filled in shows and counts as 0. Tapping the moon asks wh
 Each player gets a cartoon character that is saved with the session. Its face follows how the player is doing.
 There is room for 20 players and 60 rounds.
 
-With several games, "Open Score Board" chooses one on the home screen, and so does a button on the TV.
+The first page shows a card for every game. "Open Score Board" or a tap on its card opens its start screen, and "All games"
+goes back. Both also work on the TV.
 
 ## Winners
 

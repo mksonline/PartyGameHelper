@@ -17,6 +17,8 @@ public sealed class ScoreBoardGame : IGame
 
     public Type BoardView => typeof(ScoreBoardView);
 
+    public Type Thumbnail => typeof(ScoreBoardPicture);
+
     public string StyleSheet => "_content/PartyGameHelper.Games.ScoreBoard/score-board.css";
 
     public IGameSession NewSession() => new ScoreBoardSession();

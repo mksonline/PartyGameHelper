@@ -10,7 +10,11 @@ public static class PlatformCommands
         ["start new session", "start a new session", "new session", "start new game", "start a new game", "new game", "start {game}"],
         Question: "Do you want to start a new session?", AskOnlyIfProgressIsLost: true);
 
-    /// <summary>Chooses a game on the home screen.</summary>
+    /// <summary>Goes from a game's start screen back to the page with all games.</summary>
+    public static readonly GameCommand AllGames = new("all-games", "All games",
+        ["all games", "show all games", "back to all games", "other games", "home", "go home", "back", "go back"]);
+
+    /// <summary>Chooses a game on the page with all games, which opens its start screen.</summary>
     public static GameCommand Choose(IGame game) => new($"choose-{game.Id}", game.Name,
         [.. Names(game).SelectMany(name => new[] { name, $"open {name}", $"play {name}", $"choose {name}", $"go to {name}" })]);
 

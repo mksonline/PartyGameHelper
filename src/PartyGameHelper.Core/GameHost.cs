@@ -36,6 +36,9 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     /// <summary>The game that commands apply to.</summary>
     public IGame Game { get; private set; } = games.First();
 
+    /// <summary>With no session open: true on the start screen of <see cref="Game"/>, false on the page with all games.</summary>
+    public bool IsChosen { get; private set; }
+
     /// <summary>The session being played, or null on the home screen.</summary>
     public IGameSession? Session { get; private set; }
 
@@ -94,7 +97,7 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
 
     public IGameSession? LastSession(IGame game) => _lastSessions.GetValueOrDefault(game.Id);
 
-    /// <summary>Chooses a game on the home screen. Ignored while a session is open.</summary>
+    /// <summary>Makes commands apply to another game. Ignored while a session is open.</summary>
     public void Select(IGame game)
     {
         if (Session is not null || game == Game)
@@ -118,6 +121,10 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
 
             if (Session is null)
             {
+                if (IsChosen)
+                    commands.Add(PlatformCommands.AllGames);
+                else
+                    commands.AddRange(Games.Select(PlatformCommands.Choose));
                 if (LastSession(Game) is not null)
                     commands.Add(PlatformCommands.OpenLast);
             }
@@ -130,7 +137,8 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
             }
 
             commands.Add(PlatformCommands.StartNew);
-            if (Session is null && Games.Count > 1)
+            // Another game can also be named on a start screen.
+            if (Session is null && IsChosen)
                 commands.AddRange(Games.Select(PlatformCommands.Choose));
             return commands;
         }
@@ -298,12 +306,20 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         if (command == PlatformCommands.Exit)
         {
             Session = null;
+            IsChosen = false;
             return ($"Exiting {Game.Name}.", new(MomentKind.Goodbye));
+        }
+
+        if (command == PlatformCommands.AllGames)
+        {
+            IsChosen = false;
+            return ("All games.", null);
         }
 
         if (Session is null && Games.FirstOrDefault(g => PlatformCommands.Choose(g).Id == command.Id) is { } chosen)
         {
             Select(chosen);
+            IsChosen = true;
             return ($"{chosen.Name}. Say {(LastSession(chosen) is null ? "" : "open last session, or ")}start new session.", null);
         }
 

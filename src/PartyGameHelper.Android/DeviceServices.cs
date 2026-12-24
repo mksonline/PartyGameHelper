@@ -16,6 +16,26 @@ public sealed class DeviceSessionStore : ISessionStore
     private static string Key(string gameId) => $"session.{gameId}";
 }
 
+/// <summary>
+/// The game server on a computer in the same home. The person types its address once. When a server is hosted
+/// online, this is the place for its address.
+/// </summary>
+public sealed class HomeGameServer() : GameServer(Remembered())
+{
+    private const string Key = "game-server";
+
+    public override bool CanBeChosen => true;
+
+    public override void Choose(Uri address)
+    {
+        Http = HomeNetwork.Connect(address);
+        Preferences.Default.Set(Key, address.ToString());
+    }
+
+    private static HttpClient? Remembered() =>
+        HomeNetwork.Read(Preferences.Default.Get(Key, "")) is { } address ? HomeNetwork.Connect(address) : null;
+}
+
 public sealed class DeviceAppCloser : IAppCloser
 {
     public void Close() => Application.Current?.Quit();

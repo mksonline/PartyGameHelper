@@ -26,8 +26,9 @@ The project is left out of the solution file so that everything else builds with
 That signs with a debug key. To update an app that is already on a phone, sign with the key it was first signed with.
 Never commit a signing key.
 
-The Android app plays on the phone, but can't reach a TV yet. The game server has to be hosted first, and its
-address put into `MauiProgram.cs`.
+To use a TV with the Android app, run the game server on a computer on the same Wi-Fi, as above. In the app, choose
+**Show on TV** and type the computer's address, such as 192.168.1.20. The app remembers it. That connection isn't
+encrypted, so the app only accepts home network addresses.
 
 ## How it is laid out
 

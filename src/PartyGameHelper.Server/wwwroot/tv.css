@@ -17,8 +17,8 @@
 
 /* The left side holds the sound prompt, the current number, the last six and the buttons.
    Each has its own room, so nothing moves when the prompt goes or a number comes in. */
-.tv .tambola { --moon-size: min(16vw, 27vh); --recent-size: min(4.2vw, 7.4vh); padding: 0; }
-.tv .tambola-now { gap: 1.8vh; padding: 6vh 0 31vh; }
+.tv .tambola { --side: minmax(15rem, 21%); --moon-size: min(16vw, 27vh); --recent-size: min(4.2vw, 7.4vh); gap: .75rem 2%; padding: 0; }
+.tv .tambola-now { justify-content: center; gap: 1.8vh; padding: 6vh 0 31vh; }
 .tv .tambola-recent { margin-top: .8vh; }
 
 #keys, #sound { position: fixed; left: 3vw; width: 19.74vw; }

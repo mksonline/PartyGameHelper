@@ -3,13 +3,14 @@
 @inject GameHost Host
 @inject VoiceControl Voice
 @inject IJSRuntime Js
+@inject IEnumerable<IAppCloser> Closers
 
 @foreach (var game in Host.Games)
 {
     <link rel="stylesheet" href="@game.StyleSheet" />
 }
 
-<div class="shell">
+<div class="shell @(Host.Session is null ? "" : "is-playing")">
     <header class="bar">
         <div class="bar-name">
             @if (Host.Session is not null)
@@ -21,7 +22,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2" /><path d="M8 21h8" stroke-linecap="round" /></svg>
             <span>@(Tv?.State == TvState.Connected ? "On TV" : "Show on TV")</span>
         </button>
-        <button type="button" class="tool @(Voice.IsOn ? "is-on" : "")" aria-label="Voice commands" aria-pressed="@(Voice.IsOn ? "true" : "false")" @onclick="() => Voice.SetAsync(!Voice.IsOn)">
+        <button type="button" class="tool tool-mic @(Voice.IsOn ? "is-on" : "")" aria-label="Voice commands" aria-pressed="@(Voice.IsOn ? "true" : "false")" @onclick="() => Voice.SetAsync(!Voice.IsOn)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" /><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3" /></svg>
         </button>
         <button type="button" class="tool" aria-label="@(Host.Muted ? "Turn sound on" : "Turn sound off")" @onclick="() => Host.Muted = !Host.Muted">
@@ -43,6 +44,12 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="@(_fullScreen ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5")" />
                 </svg>
+            </button>
+        }
+        @if (Closers.FirstOrDefault() is { } closer)
+        {
+            <button type="button" class="tool tool-close" aria-label="Close the app" @onclick="closer.Close">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3v8M7.2 6.2a8 8 0 109.6 0" /></svg>
             </button>
         }
     </header>
@@ -138,6 +145,8 @@
     // Long enough to swallow a nervous double tap, short enough not to hold up a fast game.
     private static readonly TimeSpan RestAfterCommand = TimeSpan.FromMilliseconds(700);
 
+    private const string Trophy = "M7 3.5h10v6a5 5 0 01-10 0zM7 5.5H3.5a4 4 0 004 5M17 5.5h3.5a4 4 0 01-4 5M12 14.5v3.5M8 20.5h8M9.5 18h5";
+
     private static readonly TimeSpan ScoreNoteStays = TimeSpan.FromSeconds(5);
 
     private DotNetObjectReference<Shell>? _self;
@@ -204,14 +213,14 @@
     private RenderFragment Controls(IGameSession session) => @<div class="play-keys">
         @foreach (var command in Host.Game.Commands)
         {
-            <button type="button" class="key key-main @(_resting == command ? "is-down" : "")" disabled="@(_resting == command || !session.Commands.Contains(command))" @onclick="() => Run(command)">@command.Label</button>
+            <button type="button" class="key key-main @(_resting == command ? "is-down" : "")" disabled="@(_resting == command || !session.Commands.Contains(command))" title="@command.Label" @onclick="() => Run(command)"><KeyFace Label="@command.Label" Icon="@command.Icon" /></button>
         }
-        <button type="button" class="key" disabled="@(!session.HasProgress)" @onclick="() => Run(PlatformCommands.Reset)">@PlatformCommands.Reset.Label</button>
+        <button type="button" class="key" disabled="@(!session.HasProgress)" title="@PlatformCommands.Reset.Label" @onclick="() => Run(PlatformCommands.Reset)"><KeyFace Label="@PlatformCommands.Reset.Label" Icon="@PlatformCommands.Reset.Icon" /></button>
         @if (session is IScoreKeeper)
         {
-            <HoldToTalk Prompt="Say “Seema completed first row”, then let go." OnWords="AddWinner" OnTap="() => _scoreOpen = true">Winners</HoldToTalk>
+            <HoldToTalk Prompt="Say “Seema completed first row”, then let go." OnWords="AddWinner" OnTap="() => _scoreOpen = true"><KeyFace Label="Winners" Icon="@Trophy" /></HoldToTalk>
         }
-        <button type="button" class="key" @onclick="() => Run(PlatformCommands.Exit)">@PlatformCommands.Exit.Label</button>
+        <button type="button" class="key" title="@PlatformCommands.Exit.Label" @onclick="() => Run(PlatformCommands.Exit)"><KeyFace Label="@PlatformCommands.Exit.Label" Icon="@PlatformCommands.Exit.Icon" /></button>
     </div>;
 
     private Task RunFor(IGame game, GameCommand command)

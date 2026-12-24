@@ -15,6 +15,11 @@ public sealed class DeviceSessionStore : ISessionStore
     private static string Key(string gameId) => $"session.{gameId}";
 }
 
+public sealed class DeviceAppCloser : IAppCloser
+{
+    public void Close() => Application.Current?.Quit();
+}
+
 /// <summary>Uses Android's own voice, because the web view inside an app has none.</summary>
 public sealed class DeviceAnnouncer : IAnnouncer
 {

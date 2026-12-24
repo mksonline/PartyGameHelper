@@ -18,6 +18,12 @@ public interface IAnnouncer
     Task StopAsync();
 }
 
+/// <summary>Closes the whole app. Only registered where that is possible, which a browser page isn't.</summary>
+public interface IAppCloser
+{
+    void Close();
+}
+
 /// <summary>What a second screen, such as a TV, needs in order to show the game.</summary>
 /// <param name="State">The session as saved text, or null when no session is open.</param>
 /// <param name="Announcement">Words to speak, or null for silence.</param>

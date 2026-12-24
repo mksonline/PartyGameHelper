@@ -13,7 +13,7 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
     [
         "pick next number", "pick the next number", "pick next", "pick a number", "pick number",
         "next", "next number", "next one", "call next",
-    ]);
+    ], Icon: "M5 4.5v15L15.5 12zM19 4.5v15");
 
     /// <summary>Keeps the saved text well under what the TV accepts.</summary>
     private const int MostWins = 50;

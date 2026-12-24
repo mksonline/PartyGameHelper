@@ -7,8 +7,9 @@ namespace PartyGameHelper.Core;
 /// <param name="Phrases">What a person might say. "{game}" stands for the game's name.</param>
 /// <param name="Question">Asked on the screen and out loud before running it, or null to run it straight away.</param>
 /// <param name="AskOnlyIfProgressIsLost">True to skip the question when no game in progress would be lost.</param>
+/// <param name="Icon">Lines of a 24 by 24 icon as SVG path data. An upright phone shows it in place of the label.</param>
 public sealed record GameCommand(string Id, string Label, IReadOnlyList<string> Phrases,
-    string? Question = null, bool AskOnlyIfProgressIsLost = false);
+    string? Question = null, bool AskOnlyIfProgressIsLost = false, string? Icon = null);
 
 /// <summary>A game the platform can host. Adding a game means implementing this and registering it.</summary>
 public interface IGame

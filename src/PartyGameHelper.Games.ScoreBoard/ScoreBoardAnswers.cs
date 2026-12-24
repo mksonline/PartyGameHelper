@@ -1,3 +1,5 @@
+using PartyGameHelper.Core;
+
 namespace PartyGameHelper.Games.ScoreBoard;
 
 /// <summary>
@@ -32,87 +34,104 @@ public static class ScoreBoardAnswers
         "in", "on", "by", "and", "with", "this", "that", "game", "till", "until", "again", "their", "his", "her", "one", "please",
     ];
 
-    /// <returns>What to say, in parts with a short pause between them, or null when it wasn't a question for this board.</returns>
-    public static IReadOnlyList<string>? To(string question, ScoreBoardSession board)
+    /// <returns>
+    /// What to say, in parts with a short pause between them, and the moment it makes. Null when it wasn't a question for this board.
+    /// </returns>
+    public static (IReadOnlyList<string> Parts, Moment? Moment)? To(string question, ScoreBoardSession board)
+    {
+        var (topic, player, round) = Understand(question, board);
+        return topic switch
+        {
+            Topic.OnePlayer => About(player!, round, board),
+            Topic.Losing => Last(board),
+            Topic.Winning => First(board),
+            Topic.Everyone => All(board),
+            _ => null,
+        };
+    }
+
+    public static bool AsksWhoIsWinningOrLosing(string question, ScoreBoardSession board) =>
+        Understand(question, board).Topic is Topic.Winning or Topic.Losing;
+
+    private enum Topic { SomethingElse, OnePlayer, Winning, Losing, Everyone }
+
+    private static (Topic Topic, Player? Player, int? Round) Understand(string question, ScoreBoardSession board)
     {
         var words = ScoreBoardWords.Split(question).ToList();
         var player = TakePlayer(words, board);
         var round = player is null ? null : TakeRound(words);
         if (words.Count == 0 || !words.All(Known.Contains))
-            return null;
+            return default;
 
-        var asksScore = words.Any(Scoring.Contains) || (words.Contains("how") && words.Contains("many"));
         if (player is not null)
-            return asksScore ? [About(player, round, board)] : null;
+            return words.Any(Scoring.Contains) || (words.Contains("how") && words.Contains("many")) ? (Topic.OnePlayer, player, round) : default;
 
         // "Did you win?" is meant for someone in the room.
         if (words.Contains("you") && !words.Any(w => w is "can" or "could" or "would" or "will"))
-            return null;
+            return default;
 
         var asksWho = words.Any(w => w is "who" or "whos" or "which" or "what" or "whats" or "tell" or "say" or "show");
         if (asksWho && words.Any(Bottom.Contains))
-            return [Last(board)];
+            return (Topic.Losing, null, null);
         if (asksWho && words.Any(Top.Contains))
-            return [First(board)];
+            return (Topic.Winning, null, null);
 
-        return words.Any(Scoring.Contains) && (asksWho || words.Any(Everyone.Contains) || words.Count == 1) ? All(board) : null;
+        return words.Any(Scoring.Contains) && (asksWho || words.Any(Everyone.Contains) || words.Count == 1) ? (Topic.Everyone, null, null) : default;
     }
 
-    private static string First(ScoreBoardSession board)
+    private static (IReadOnlyList<string>, Moment?) First(ScoreBoardSession board)
     {
         var leaders = board.Leaders;
         if (leaders.Count == 0)
             return Nothing(board);
 
         var points = Points(leaders[0].Total);
-        return leaders.Count == 1
-            ? ScoreBoardJokes.Winning(leaders[0].Name, points)
-            : $"It's a tie! {Names(leaders)} share the lead with {points}. {ScoreBoardJokes.Tie()}";
+        return ([leaders.Count == 1 ? $"{leaders[0].Name} is winning, with {points}." : $"It's a tie! {Names(leaders)} are winning, with {points}."],
+            new(MomentKind.Winning, leaders[0].Character));
     }
 
-    private static string Last(ScoreBoardSession board)
+    private static (IReadOnlyList<string>, Moment?) Last(ScoreBoardSession board)
     {
         if (!board.HasScores)
             return Nothing(board);
 
-        var lowest = board.Players.Min(p => p.Total);
-        var last = board.Players.Where(p => p.Total == lowest).ToArray();
-        if (last.Length == board.Players.Count)
-            return $"Nobody is losing, because {(last.Length == 1 ? "there is only one player" : "everybody has the same score")}. How civilized!";
-
-        return last.Length == 1
-            ? ScoreBoardJokes.Losing(last[0].Name, Points(lowest))
-            : $"{Names(last)} are keeping each other company with {Points(lowest)}. The next round is theirs.";
+        var last = board.Last;
+        return last.Count switch
+        {
+            0 => ([board.Players.Count == 1 ? "Nobody is losing. There is only one player." : "Nobody is losing. Everybody has the same score."], new(MomentKind.SoSo)),
+            1 => ([$"{last[0].Name} is last, with {Points(last[0].Total)}. Go, {last[0].Name}, go!"], new(MomentKind.Losing, last[0].Character)),
+            _ => ([$"{Names(last)} are last, with {Points(last[0].Total)}. Go, team, go!"], new(MomentKind.Losing, last[0].Character)),
+        };
     }
 
-    private static string About(Player player, int? round, ScoreBoardSession board)
+    private static (IReadOnlyList<string>, Moment?) About(Player player, int? round, ScoreBoardSession board)
     {
         if (round is { } asked)
-            return asked < 1 || asked > board.Rounds ? $"There is no round {asked} yet."
-                : player.Scores[asked - 1] is { } score ? $"{player.Name} scored {ScoreBoardSession.Spoken(score)} in round {asked}."
-                : $"{player.Name} has no score in round {asked} yet.";
+            return asked < 1 || asked > board.Rounds ? ([$"There is no round {asked} yet."], null)
+                : ([$"{player.Name} scored {ScoreBoardSession.Spoken(player.Scores[asked - 1] ?? 0)} in round {asked}."], React(player.Scores[asked - 1] ?? 0));
 
-        return player.Scores.All(s => s is null)
-            ? $"{player.Name} hasn't scored yet. The suspense is wonderful."
-            : ScoreBoardJokes.Score(player.Name, ScoreBoardSession.Spoken(player.Total));
+        return ([$"{player.Name} scored {ScoreBoardSession.Spoken(player.Total)}."], React(player.Total));
+
+        Moment React(int score) => new(score > 0 ? MomentKind.Good : score == 0 ? MomentKind.SoSo : MomentKind.Bad, player.Character);
     }
 
     /// <summary>Everyone from first to last, with each one's best round.</summary>
-    private static IReadOnlyList<string> All(ScoreBoardSession board)
+    private static (IReadOnlyList<string>, Moment?) All(ScoreBoardSession board)
     {
         if (!board.HasScores)
-            return [Nothing(board)];
+            return Nothing(board);
 
         var lines = board.Players.OrderByDescending(p => p.Total).Select(p =>
         {
-            var best = p.Scores.Max();
-            return best is null
-                ? $"{p.Name}, nothing yet."
-                : $"{p.Name}, {Points(p.Total)}{(board.Rounds > 1 ? $", best round {p.Scores.ToList().IndexOf(best) + 1} with {ScoreBoardSession.Spoken(best.Value)}" : "")}.";
+            var scores = p.Scores.Select(s => s ?? 0).ToList();
+            var best = scores.Max();
+            return scores.All(s => s == 0) || board.Rounds == 1
+                ? $"{p.Name}, {Points(p.Total)}."
+                : $"{p.Name}, {Points(p.Total)}, best round {scores.IndexOf(best) + 1} with {ScoreBoardSession.Spoken(best)}.";
         });
 
-        var parts = new List<string> { $"After {(board.Rounds == 1 ? "1 round" : $"{board.Rounds} rounds")}, from the top." };
-        foreach (var line in lines.Append("A fine performance by all!"))
+        var parts = new List<string> { board.Rounds == 1 ? "After 1 round." : $"After {board.Rounds} rounds." };
+        foreach (var line in lines.Append("Well played, everybody!"))
         {
             if (parts[^1].Length + line.Length + 1 <= LongestPart)
                 parts[^1] += $" {line}";
@@ -120,17 +139,18 @@ public static class ScoreBoardAnswers
                 parts.Add(line);
         }
 
-        return parts;
+        return (parts, new(MomentKind.Suspense));
     }
 
-    private static string Nothing(ScoreBoardSession board) =>
-        board.Players.Count == 0 ? "There are no players yet. Say add player, and a name." : ScoreBoardJokes.NoScores();
+    private static (IReadOnlyList<string>, Moment?) Nothing(ScoreBoardSession board) =>
+        ([board.Players.Count == 0 ? "Nobody is playing yet. Say add player, and a name." : "There are no scores yet."], new(MomentKind.SoSo));
 
-    private static string Names(IReadOnlyList<Player> players) => players.Count > 4
+    internal static string Names(IReadOnlyList<Player> players) => players.Count > 4
         ? $"{players.Count} players"
+        : players.Count == 1 ? players[0].Name
         : $"{string.Join(", ", players.SkipLast(1).Select(p => p.Name))} and {players[^1].Name}";
 
-    private static string Points(int total) => total is 1 or -1 ? $"{ScoreBoardSession.Spoken(total)} point" : $"{ScoreBoardSession.Spoken(total)} points";
+    internal static string Points(int total) => total is 1 or -1 ? $"{ScoreBoardSession.Spoken(total)} point" : $"{ScoreBoardSession.Spoken(total)} points";
 
     private static Player? TakePlayer(List<string> words, ScoreBoardSession board)
     {

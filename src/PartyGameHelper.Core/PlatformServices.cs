@@ -14,8 +14,8 @@ public interface IAnnouncer
     /// <summary>Completes when the words have been spoken or were cut short by newer ones.</summary>
     Task SpeakAsync(string words);
 
-    /// <summary>The same in a bouncier voice, where the device has one.</summary>
-    Task SpeakPlayfullyAsync(string words) => SpeakAsync(words);
+    /// <summary>The same after a cartoon sound and a word in a cartoon voice, where the device can make them.</summary>
+    Task SpeakAsync(string words, Reaction reaction) => SpeakAsync(words);
 
     /// <summary>Cuts short what is being spoken, if anything.</summary>
     Task StopAsync();
@@ -32,9 +32,10 @@ public interface IAppCloser
 /// <param name="Announcement">Words to speak, or null for silence.</param>
 /// <param name="Commands">Ids of the commands that can run now, for a screen that has buttons.</param>
 /// <param name="Question">The question waiting for a yes or a no, or null.</param>
-/// <param name="Playful">True to speak the announcement in a bouncier voice.</param>
+/// <param name="Reaction">The cartoon reaction to show, and to play before the announcement unless that is null. Null for none.</param>
+/// <param name="Scene">The picture to show on the board, or null.</param>
 public sealed record ScreenUpdate(string GameId, string? State, string? Announcement,
-    IReadOnlyList<string>? Commands = null, string? Question = null, bool Playful = false);
+    IReadOnlyList<string>? Commands = null, string? Question = null, Reaction? Reaction = null, string? Scene = null);
 
 /// <summary>The server's answer when the phone sends an update.</summary>
 /// <param name="Watching">True when a TV is showing this screen.</param>

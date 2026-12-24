@@ -2,7 +2,7 @@
 
 <Sheet Title="@Title" OnClose="OnClose" OnKey="Key">
     <div class="pad">
-        <output class="pad-shown" aria-live="polite">@(_typed.Length == 0 ? "–" : _typed.Replace('-', '−'))</output>
+        <output class="pad-shown" aria-live="polite">@(_typed.Length == 0 ? "0" : _typed.Replace('-', '−'))</output>
         <div class="pad-keys" @onfocusin="() => _onKey = true" @onfocusout="() => _onKey = false">
             @foreach (var digit in "123456789")
             {
@@ -15,11 +15,7 @@
             </button>
         </div>
         <div class="pad-done" @onfocusin="() => _onKey = true" @onfocusout="() => _onKey = false">
-            @if (Next is not null)
-            {
-                <button type="button" class="key key-main" disabled="@(Value is null)" @onclick="SaveAndNext">Save, then @Next</button>
-            }
-            <button type="button" class="key @(Next is null ? "key-main" : "")" disabled="@(Value is null && Score is null)" @onclick="Save">Save</button>
+            <button type="button" class="key key-main" @onclick="Save">Save</button>
             <button type="button" class="key" @onclick="OnClose">Cancel</button>
         </div>
     </div>
@@ -34,17 +30,11 @@
     /// <summary>The score that is there now. The first digit replaces it.</summary>
     [Parameter] public int? Score { get; set; }
 
-    /// <summary>Who still needs a score in this round, or null.</summary>
-    [Parameter] public string? Next { get; set; }
-
-    /// <summary>Null clears the score.</summary>
-    [Parameter] public EventCallback<int?> OnSave { get; set; }
-
-    [Parameter] public EventCallback<int?> OnSaveAndNext { get; set; }
+    [Parameter] public EventCallback<int> OnSave { get; set; }
 
     [Parameter] public EventCallback OnClose { get; set; }
 
-    private int? Value => int.TryParse(_typed, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : null;
+    private int Value => int.TryParse(_typed, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : 0;
 
     protected override void OnInitialized() => _typed = Score?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
 
@@ -71,8 +61,6 @@
 
     private Task Save() => OnSave.InvokeAsync(Value);
 
-    private Task SaveAndNext() => OnSaveAndNext.InvokeAsync(Value);
-
     private Task Key(KeyboardEventArgs e)
     {
         if (e.Key is [>= '0' and <= '9' and var digit])
@@ -82,8 +70,8 @@
         else if (e.Key is "Backspace")
             Erase();
         // On a button, Enter already presses that button.
-        else if (e.Key is "Enter" && !_onKey && Value is not null)
-            return Next is null ? Save() : SaveAndNext();
+        else if (e.Key is "Enter" && !_onKey)
+            return Save();
 
         return Task.CompletedTask;
     }

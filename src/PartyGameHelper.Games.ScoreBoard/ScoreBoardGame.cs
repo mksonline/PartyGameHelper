@@ -13,8 +13,6 @@ public sealed class ScoreBoardGame : IGame
 
     public string Description => "Keeps the score of any game you play in rounds, and tells you who is winning.";
 
-    public bool AnswersPlayfully => true;
-
     public IReadOnlyList<GameCommand> Commands => [ScoreBoardSession.NextRound, ScoreBoardSession.Undo];
 
     public Type BoardView => typeof(ScoreBoardView);

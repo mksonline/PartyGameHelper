@@ -120,16 +120,13 @@ public class ScoreBoardTests
     [InlineData("how many points does Prasun have", "Prasun", "8")]
     [InlineData("Prasoon score", "Prasun", "8")]
     [InlineData("what did Prasun score in round 2", "Prasun", "3")]
+    [InlineData("what did Manish score in round 2", "Manish", "0")]
     public void Answers_questions(string question, string name, string total)
     {
         var board = Board("2\nPrasun|5,3\nSeema|2,10\nManish|-1,");
-        // The jokes are picked at random, so ask often enough to hear them all.
-        for (var i = 0; i < 40; i++)
-        {
-            var answer = Assert.Single(board.Answer(question)!);
-            Assert.Contains(name, answer);
-            Assert.Contains(total, answer);
-        }
+        var answer = Assert.Single(board.Answer(question)!);
+        Assert.Contains(name, answer);
+        Assert.Contains(total, answer);
     }
 
     [Theory]
@@ -140,23 +137,114 @@ public class ScoreBoardTests
     public void Gives_the_stats_of_everyone_from_the_top(string question)
     {
         var said = string.Join(' ', Board("2\nPrasun|5,3\nSeema|2,10\nManish|,").Answer(question)!);
-        Assert.StartsWith("After 2 rounds, from the top. Seema, 12 points, best round 2 with 10. Prasun, 8 points, best round 1 with 5. Manish, nothing yet.", said);
+        Assert.StartsWith("After 2 rounds. Seema, 12 points, best round 2 with 10. Prasun, 8 points, best round 1 with 5. Manish, 0 points.", said);
+    }
+
+    [Fact]
+    public void A_blank_counts_as_0_until_it_is_filled_in()
+    {
+        var board = Board("2\nPrasun|-5,\nSeema|,");
+        Assert.Equal("Seema", Assert.Single(board.Leaders).Name);
+        Assert.Contains("Seema scored 0", board.Answer("what is Seema's score")![0]);
+        Assert.Contains("Prasun, minus 5 points, best round 2 with 0.", board.Answer("stats")![0]);
+        board.SetScore("Seema", 1, 7);
+        Assert.Equal("Seema is back to 0 in round 1.", board.Run("undo"));
+        Assert.Equal("2\nPrasun|-5,\nSeema|,", board.Save());
     }
 
     [Fact]
     public void Ties_and_empty_boards_are_handled_kindly()
     {
-        Assert.Contains("Prasun and Seema share the lead", Board("1\nPrasun|5\nSeema|5\nRaj|1").Answer("who is winning")![0]);
-        Assert.Contains("everybody has the same score", Board("1\nPrasun|5\nSeema|5").Answer("who is losing")![0]);
+        Assert.Contains("Prasun and Seema", Board("1\nPrasun|5\nSeema|5\nRaj|1").Answer("who is winning")![0]);
+        Assert.Contains("everybody has the same score", Board("1\nPrasun|5\nSeema|5").Answer("who is losing")![0], StringComparison.OrdinalIgnoreCase);
         Assert.NotNull(Board("1\nPrasun|\nSeema|").Answer("who is winning"));
-        Assert.Contains("no players", new ScoreBoardSession().Answer("who is winning")![0]);
+        Assert.Contains("Say add player", new ScoreBoardSession().Answer("who is winning")![0]);
+    }
+
+    [Fact]
+    public void Everybody_gets_a_face_that_follows_the_game()
+    {
+        var board = Board("2\nPrasun|5,\nSeema|4,\nRaj|3,\nAsha|2,\nKabir|1,");
+        Mood[] Moods() => [.. board.Players.Select(board.MoodOf)];
+        Assert.Equal([Mood.Blushing, Mood.Goofy, Mood.Goofy, Mood.Goofy, Mood.Flexing], Moods());
+        board.SetScore("Asha", 2, 5);
+        board.SetScore("Raj", 2, 3);
+        Assert.Equal([Mood.Slipping, Mood.Slipping, Mood.Cool, Mood.Blushing, Mood.Flexing], Moods());
+        Assert.All(Board("1\nPrasun|\nSeema|").Players, p => Assert.Equal(Mood.Partying, Board("1\nPrasun|\nSeema|").MoodOf(p)));
+        Assert.Equal(Mood.Partying, Board("1\nPrasun|5").MoodOf(Board("1\nPrasun|5").Players[0]));
+    }
+
+    [Theory]
+    [InlineData("1\nPrasun|5\nSeema|1", "who is winning", true)]
+    [InlineData("1\nPrasun|5\nSeema|1", "who is loosing", true)]
+    [InlineData("1\nPrasun|5\nSeema|1", "stats", false)]
+    [InlineData("1\nPrasun|5\nSeema|5", "who is winning", false)]
+    [InlineData("1\nPrasun|5", "who is winning", false)]
+    [InlineData("1\nPrasun|\nSeema|", "who is losing", false)]
+    [InlineData("1", "who is winning", false)]
+    public void Winner_and_loser_are_shown_when_there_are_both(string state, string question, bool shown) =>
+        Assert.Equal(shown ? ScoreBoardSession.Podium : null, Board(state).SceneFor(question));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_picture_goes_away_by_itself_or_with_the_next_command(bool muted)
+    {
+        var store = new Store();
+        store.Saved["score-board"] = "1\nPrasun|5\nSeema|1";
+        var host = new GameHost([new ScoreBoardGame()], store, new Speaker()) { LeastSceneTime = TimeSpan.FromMilliseconds(50), Muted = muted };
+        await host.InitializeAsync();
+        await host.RunAsync("open-last");
+        await host.HearAsync("who is winning");
+        Assert.Equal(ScoreBoardSession.Podium, host.Scene);
+        for (var i = 0; i < 100 && host.Scene is not null; i++)
+            await Task.Delay(50);
+        Assert.Null(host.Scene);
+
+        await host.HearAsync("who is winning");
+        await host.RunAsync("next-round");
+        Assert.Null(host.Scene);
+    }
+
+    [Theory]
+    [InlineData("Seema round 1 4", MomentKind.Good, 1)]
+    [InlineData("Prasun round 1 6", MomentKind.Lead, 0)]
+    [InlineData("Seema round 1 0", MomentKind.SoSo, 1)]
+    [InlineData("Prasun round 1 -5", MomentKind.Bad, 0)]
+    [InlineData("Raj round 1 1", MomentKind.Bad, 2)]
+    [InlineData("who is winning", MomentKind.Winning, 1)]
+    [InlineData("who is losing", MomentKind.Losing, 0)]
+    [InlineData("remove Seema", MomentKind.Goodbye, 1)]
+    [InlineData("add player Asha", MomentKind.Welcome, 3)]
+    [InlineData("stats", MomentKind.Suspense, null)]
+    public void Players_react_to_what_happens_to_them(string said, MomentKind kind, int? character)
+    {
+        var board = Board("1\nPrasun|0\nSeema|5\nRaj|");
+        if (said.StartsWith("Raj") || said.Contains("losing"))
+            board.SetScore("Raj", 1, 2);
+        if (said.StartsWith("Raj"))
+            board.SetScore("Prasun", 1, 3);
+        board.TakeMoment();
+        Assert.True(board.Hear(said) is not null || board.Answer(said) is not null);
+        Assert.Equal(new Moment(kind, character), board.TakeMoment());
+        Assert.Null(board.TakeMoment());
+    }
+
+    [Fact]
+    public void Characters_stay_with_their_players()
+    {
+        var board = Board("1\nPrasun|\nSeema|\nRaj|");
+        board.RemovePlayer("Prasun");
+        Assert.Equal("1\nSeema||1\nRaj||2", board.Save());
+        board.AddPlayer("Asha");
+        Assert.Equal([1, 2, 0], Board(board.Save()).Players.Select(p => p.Character));
     }
 
     [Fact]
     public void Taking_the_lead_is_announced()
     {
         var board = Board("2\nPrasun|5,\nSeema|4,");
-        Assert.Contains("Seema", board.SetScore("Seema", 2, 3)!["Seema, 3 in round 2.".Length..]);
+        Assert.Equal("Seema, 3 in round 2. Seema takes the lead!", board.SetScore("Seema", 2, 3));
         Assert.Equal("Seema, 4 in round 2.", board.SetScore("Seema", 2, 4));
     }
 
@@ -177,6 +265,9 @@ public class ScoreBoardTests
     [InlineData("1\nPrasun|x")]
     [InlineData("1\nPrasun|10000")]
     [InlineData("1\nPrasun|1\nprasun|2")]
+    [InlineData("1\nPrasun|1|8")]
+    [InlineData("1\nPrasun|1|x")]
+    [InlineData("1\nPrasun|1|1|1")]
     [InlineData("1\n|1")]
     public void Damaged_saves_are_refused(string state) => Assert.Null(ScoreBoardSession.Restore(state));
 
@@ -214,18 +305,22 @@ public class ScoreBoardTests
     }
 
     [Fact]
-    public async Task A_spoken_score_is_saved_and_only_answers_are_playful()
+    public async Task A_spoken_score_is_saved_and_the_player_reacts()
     {
         var store = new Store();
         var speaker = new Speaker();
         var host = await Host("1\nPrasun|", store, speaker);
         await host.HearAsync("Prasun, Round 1, 5");
         Assert.Equal("1\nPrasun|5", store.Saved["score-board"]);
-        Assert.Equal("Prasun, 5 in round 1.", speaker.Plain[^1]);
-        Assert.Empty(speaker.Playful);
+        Assert.Equal("Prasun, 5 in round 1.", speaker.Reacted[^1].Words);
+        Assert.Equal(0, speaker.Reacted[^1].Reaction.Character);
+        Assert.Same(speaker.Reacted[^1].Reaction, host.Reaction);
 
         await host.HearAsync("who is winning");
-        Assert.Contains("Prasun", Assert.Single(speaker.Playful));
+        Assert.Contains("Prasun", speaker.Reacted[^1].Words);
+        await host.RunAsync("exit");
+        Assert.Equal("Do you want to exit this game?", speaker.Plain[^1]);
+        Assert.Null(host.Reaction);
     }
 
     [Fact]
@@ -281,7 +376,7 @@ public class ScoreBoardTests
     private sealed class Speaker : IAnnouncer
     {
         public List<string> Plain { get; } = [];
-        public List<string> Playful { get; } = [];
+        public List<(string Words, Reaction Reaction)> Reacted { get; } = [];
 
         public Task SpeakAsync(string words)
         {
@@ -289,9 +384,9 @@ public class ScoreBoardTests
             return Task.CompletedTask;
         }
 
-        public Task SpeakPlayfullyAsync(string words)
+        public Task SpeakAsync(string words, Reaction reaction)
         {
-            Playful.Add(words);
+            Reacted.Add((words, reaction));
             return Task.CompletedTask;
         }
 

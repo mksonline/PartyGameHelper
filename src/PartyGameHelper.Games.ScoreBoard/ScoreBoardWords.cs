@@ -41,7 +41,7 @@ public static partial class ScoreBoardWords
         {
             var rest = words[1..].Where(w => w is not "the").ToArray();
             if (rest is ["last" or "latest", var round] && Round.Contains(round))
-                return board.RemoveLastRound() ?? "Round 1 has to stay. There would be nothing left to win!";
+                return board.RemoveLastRound() ?? "Round 1 has to stay.";
             if (rest is [var which, _, ..] && Round.Contains(which) && Number(rest, 1) is { } wanted && wanted.Next == rest.Length)
                 return wanted.Value == board.Rounds && board.RemoveLastRound() is { } removed
                     ? removed
@@ -110,7 +110,7 @@ public static partial class ScoreBoardWords
         foreach (var name in names)
             board.AddPlayer(name);
         return board.Players.Count - before is > 0 and var added
-            ? $"{(added == 1 ? "1 player is" : $"{added} players are")} in. {ScoreBoardJokes.Welcome()}"
+            ? $"{(added == 1 ? "1 player is" : $"{added} players are")} in."
             : board.AddPlayer(names[^1]);
     }
 
@@ -167,9 +167,9 @@ public static partial class ScoreBoardWords
         if (round < 1 || round > board.Rounds)
             return $"There is no round {round} yet. Say next round first.";
         if (score is < -ScoreBoardSession.BiggestScore or > ScoreBoardSession.BiggestScore)
-            return $"That is too much glory for one round. The most is {ScoreBoardSession.BiggestScore}.";
+            return $"That is too many for one round. The most is {ScoreBoardSession.BiggestScore}.";
 
-        return board.SetScore(player.Name, round ?? board.Rounds, score);
+        return board.SetScore(player.Name, round ?? board.Rounds, score.Value);
     }
 
     /// <summary>Reads the number at <paramref name="at"/>, whether written "25", "twenty five" or "one hundred and five".</summary>

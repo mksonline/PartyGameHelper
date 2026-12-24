@@ -24,9 +24,6 @@ public interface IGame
 
     string Description { get; }
 
-    /// <summary>True to answer questions in a bouncier voice than the one that confirms actions.</summary>
-    bool AnswersPlayfully => false;
-
     /// <summary>
     /// The game's own commands in button order, the main one first. Their buttons always show, and are disabled
     /// while <see cref="IGameSession.Commands"/> leaves them out.
@@ -81,6 +78,19 @@ public interface IGameSession
     /// </summary>
     IReadOnlyList<string>? Answer(string question) => null;
 
+    /// <summary>
+    /// A picture that the board shows while <see cref="Answer"/> is spoken, or null for none. The board gets this id
+    /// in <see cref="ISceneBoard.Scene"/>.
+    /// </summary>
+    string? SceneFor(string question) => null;
+
+    /// <summary>
+    /// What just happened, for the cartoon theme to react to, or null for no reaction. The platform asks once after every
+    /// <see cref="Run"/>, <see cref="Hear"/>, <see cref="Answer"/> or other change, so forget the moment when it is taken.
+    /// The platform itself reacts to starting, opening and leaving a session.
+    /// </summary>
+    Moment? TakeMoment() => null;
+
     /// <summary>The session to go on with after a reset, or null for a completely new one.</summary>
     IGameSession? AfterReset() => null;
 
@@ -99,6 +109,16 @@ public interface IEditableBoard
     /// Not given on the TV, where the board can only be looked at.
     /// </summary>
     Func<Func<IGameSession, string?>, Task>? Change { get; set; }
+
+    /// <summary>Asks a question, or runs a command, in the words that someone would say. Not given on the TV either.</summary>
+    Func<string, Task>? Ask { get; set; }
+}
+
+/// <summary>A <see cref="IGame.BoardView"/> that can show a picture for a while, on the phone and on the TV.</summary>
+public interface ISceneBoard
+{
+    /// <summary>What <see cref="IGameSession.SceneFor"/> returned, or null when there is nothing special to show.</summary>
+    string? Scene { get; set; }
 }
 
 /// <summary>A session that also keeps who won what. The platform then shows the Winners button.</summary>

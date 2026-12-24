@@ -35,8 +35,8 @@ address put into `MauiProgram.cs`.
 | --- | --- |
 | `PartyGameHelper.Core` | The rules of the platform: `IGame`, `IGameSession`, commands, saving, speaking, second screens. No game and no user interface. |
 | `PartyGameHelper.Games.Tambola` | Tambola: how it picks numbers, and how its board looks. |
-| `PartyGameHelper.Games.ScoreBoard` | Score Board: players, rounds, totals, and the jokes it answers with. |
-| `PartyGameHelper.UI` | The screens around every game: home, buttons, dialogs, full screen, sound, voice. |
+| `PartyGameHelper.Games.ScoreBoard` | Score Board: players, rounds, totals, and its answers. |
+| `PartyGameHelper.UI` | The screens around every game: home, buttons, dialogs, full screen, sound, voice, and the cartoon theme. |
 | `PartyGameHelper.Web` | The app that runs in a phone's browser. |
 | `PartyGameHelper.Android` | The same app as an installable APK, with Android's own voice and always full screen. |
 | `PartyGameHelper.Server` | Serves the app and the TV page, passes the board from phone to TV, and button presses back. |
@@ -50,6 +50,20 @@ sound and the TV come from the platform, so a new game gets them without extra w
 2. Implement `IGame` and `IGameSession`, and draw the board in a Razor component that takes `State` and `Controls`.
    A board that people tap to fill in also implements `IEditableBoard`.
 3. Register it beside `TambolaGame` in `Program.cs` of `PartyGameHelper.Web` and `PartyGameHelper.Server`, and in `MauiProgram.cs`.
+
+## Cartoon theme
+
+All games share one sense of humor: a sound, a short word such as "Great!" or "Ouch!" in a cartoon voice, and a face
+that jumps up over the board. Then the game's own words follow in the normal voice, so names and numbers stay clear.
+
+- **A game only says what happened.** Its session returns a `Moment` from `TakeMoment()`, such as `new(MomentKind.Good)`,
+  or null for no reaction. `MomentKind.Tick` is a small sound without a word, for what happens many times in a game.
+  `new(MomentKind.BigWin, 3)` lets character 3 react, and without a number anybody may.
+- **The platform does the rest**, on the phone and on the TV: it follows the sound button, pauses voice listening, and
+  a newer action cuts the reaction off. It already reacts to starting, opening, resetting and leaving a session.
+- **Words, voices and characters** are in `CartoonCast` in Core. Words must suit every game, so nothing from one game or sport.
+- **Faces** are drawn by `<Face Mood="..." Character="..." />`, which any board can use.
+- **Sounds** are in `voice.js`, made up from plain tones, so there are no recordings.
 
 ## Where voice, Matter and casting plug in
 
@@ -83,11 +97,13 @@ every ten numbers, or at a tap. A game answers questions in `IGameSession.Answer
 | "Next round" | The next number follows by itself. Only the last round can be removed ("Remove last round"). |
 | "Prasun, round 1, 5" | Fills in or corrects that score. "Prasun scored 5" fills in the current round. |
 | "Undo" | Takes back the last change, up to 50 of them, until the app is closed. |
-| "What is Prasun's score", "Who is winning", "Who is losing", "Stats" | Answers in a bouncier voice, with a joke. |
+| "What is Prasun's score", "Who is winning", "Who is losing", "Stats" | Answers out loud. Who is winning or losing also shows both of them: the winner blushes and the loser cries. |
 
 Everything also works by touch: a cell opens a number pad, and a name can be corrected or removed. A name that is heard
 a little differently still finds its player. The highest total leads. Reset clears the scores and keeps the players.
-There is room for 20 players and 60 rounds. The jokes are in `ScoreBoardJokes`.
+A cell that nobody has filled in shows and counts as 0. Tapping the moon asks who is winning.
+Each player gets a cartoon character that is saved with the session. Its face follows how the player is doing.
+There is room for 20 players and 60 rounds.
 
 With several games, "Open Score Board" chooses one on the home screen, and so does a button on the TV.
 

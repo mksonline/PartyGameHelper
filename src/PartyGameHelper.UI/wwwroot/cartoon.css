@@ -1,0 +1,53 @@
+/* The cartoon theme that all games share: the faces, and the reaction that jumps up over the board. */
+.face { flex: none; display: block; overflow: visible; }
+
+/* Above the board and below the dialogs. It moves nothing and can't be tapped. */
+.burst {
+    --size: min(56vw, 44vh);
+    position: fixed;
+    z-index: 9;
+    top: 50%;
+    left: 50%;
+    width: calc(var(--size) * 1.5);
+    height: var(--size);
+    margin: calc(var(--size) / -2) 0 0 calc(var(--size) * -.75);
+    display: grid;
+    grid-template-rows: 50% auto;
+    justify-items: center;
+    align-content: center;
+    pointer-events: none;
+    opacity: 0;
+    animation: burst 1.7s linear;
+}
+.burst-star { position: absolute; top: 0; left: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; fill: #fff3c4; stroke: #e8402f; stroke-width: 4; }
+.burst .face { height: 100%; width: auto; min-height: 0; }
+.burst span { color: #c4261a; font-size: calc(var(--size) * .17); font-weight: 700; line-height: 1.1; white-space: nowrap; }
+.burst .is-long { font-size: calc(var(--size) * .125); }
+@keyframes burst {
+    0% { opacity: 1; transform: scale(.1) rotate(-25deg); }
+    9% { transform: scale(1.18) rotate(6deg); }
+    15% { transform: scale(.94) rotate(-4deg); }
+    21%, 82% { opacity: 1; transform: rotate(-3deg); }
+    100% { opacity: 0; transform: translateY(-15%) scale(.6) rotate(8deg); }
+}
+
+/* The big faces move: the winner squirms and turns redder and redder, the loser shakes, and the duck floats by. */
+.face-big .face-head { transform-box: fill-box; transform-origin: 50% 90%; }
+.face-big.is-blushing .face-head { animation: face-squirm 1.1s ease-in-out infinite alternate; }
+.face-big .face-cheek { transform-box: fill-box; transform-origin: center; animation: face-glow .9s ease-in-out infinite alternate; }
+.face-big .face-steam { transform-box: fill-box; transform-origin: center; animation: face-steam 1.3s ease-out infinite; }
+.face-big.is-sobbing .face-head { animation: face-shake .22s linear infinite alternate; }
+.face-big .face-tears { animation: face-pour .5s linear infinite; }
+.face-big .face-duck { animation: face-float 2.4s ease-in-out infinite alternate; }
+@keyframes face-squirm { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+@keyframes face-glow { from { transform: scale(.85); } to { transform: scale(1.2); } }
+@keyframes face-steam { from { transform: scale(.4); opacity: 1; } to { transform: translateY(-6px) scale(1.3); opacity: 0; } }
+@keyframes face-shake { from { transform: translateX(-.7px); } to { transform: translateX(.7px); } }
+@keyframes face-pour { to { stroke-dashoffset: -8; } }
+@keyframes face-float { from { transform: translate(-5px, 0) rotate(-8deg); } to { transform: translate(5px, -1px) rotate(8deg); } }
+
+/* It still has to come and go. */
+@media (prefers-reduced-motion: reduce) {
+    .burst { animation: burst-still 1.7s linear !important; }
+}
+@keyframes burst-still { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }

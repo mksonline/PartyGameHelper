@@ -1,8 +1,11 @@
+using PartyGameHelper.Core;
+
 namespace PartyGameHelper.Games.ScoreBoard;
 
 /// <summary>One line of the board.</summary>
-/// <param name="Scores">One for each round. Null where nothing has been filled in.</param>
-public sealed record Player(string Name, IReadOnlyList<int?> Scores)
+/// <param name="Scores">One for each round. Null where nobody has filled one in, which counts as 0 but looks different.</param>
+/// <param name="Character">The cartoon character beside the name, as an index in <see cref="CartoonCast.Characters"/>.</param>
+public sealed record Player(string Name, IReadOnlyList<int?> Scores, int Character)
 {
     public const int LongestName = 20;
 

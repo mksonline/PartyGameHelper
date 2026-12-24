@@ -24,13 +24,14 @@
             var update = JSON.parse(e.data);
             tell(''); // The phone has answered.
             show(update);
-            if (withSound && update.words) speak(update.words, update.playful);
+            if (withSound && update.words) partyVoice.speak(update.words, update.reaction);
         });
     }
 
     function show(update) {
         var playing = !!update.html;
         byId('board').innerHTML = update.html;
+        byId('burst').innerHTML = update.burst;
         byId('waiting').hidden = true;
         byId('keys').hidden = !playing;
         byId('home').hidden = playing;
@@ -145,15 +146,6 @@
         phoneTimer = setTimeout(function () { if (!serverLost) tell(''); }, 6000);
     }
 
-    function speak(words, playful) {
-        var speech = new SpeechSynthesisUtterance(words);
-        speech.lang = 'en-IN';
-        speech.rate = playful ? 0.95 : 0.9;
-        speech.pitch = playful ? 1.5 : 1;
-        speechSynthesis.cancel();
-        speechSynthesis.speak(speech);
-    }
-
     document.addEventListener('click', function (e) {
         var key = e.target;
         while (key && key.tagName !== 'BUTTON') key = key.parentElement;
@@ -181,7 +173,7 @@
     if ('speechSynthesis' in window) {
         sound.onclick = function () {
             sound.hidden = true;
-            speak('Sound is on');
+            partyVoice.speak('Sound is on');
             follow(true);
             keepFocus();
         };

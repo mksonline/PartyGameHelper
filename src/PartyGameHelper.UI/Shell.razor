@@ -4,6 +4,7 @@
 @inject VoiceControl Voice
 @inject IJSRuntime Js
 @inject IEnumerable<IAppCloser> Closers
+@inject IEnumerable<PageSounds> Sounds
 
 @foreach (var game in Host.Games)
 {
@@ -77,7 +78,7 @@
     @if (Host.Session is { } session)
     {
         <main class="play">
-            <DynamicComponent Type="Host.Game.BoardView" Parameters="BoardParameters(session)" />
+            <DynamicComponent Type="Host.Game.BoardView" Parameters="BoardParameters(session)!" />
         </main>
     }
     else if (_ready)
@@ -138,6 +139,11 @@
     <div class="hold-note" role="status"><strong>@_scoreNote</strong></div>
 }
 
+@if (Host is { Reaction: { } reaction, Scene: null })
+{
+    <Burst Reaction="reaction" @key="BurstKey(reaction)" />
+}
+
 @if (_tvOpen)
 {
     <TvDialog OnClose="() => _tvOpen = false" />
@@ -153,6 +159,8 @@
 
     private DotNetObjectReference<Shell>? _self;
     private GameCommand? _resting;
+    private Reaction? _burst;
+    private object _burstKey = new();
     private string? _scoreNote;
     private bool _ready, _awake, _tvOpen, _scoreOpen, _canFullScreen, _fullScreen;
 
@@ -184,6 +192,8 @@
         Host.Changed += Refresh;
         Voice.Changed += Refresh;
         Voice.Heard += OnHeard;
+        foreach (var sounds in Sounds)
+            sounds.Page = Js;
         await Host.InitializeAsync();
         _ready = true;
         _canFullScreen = await Js.InvokeAsync<bool>("partyGameHelper.canFullScreen");
@@ -206,12 +216,27 @@
         ? "This clears them and the winners, and they can't be brought back."
         : "This clears them, and they can't be brought back.";
 
-    private Dictionary<string, object> BoardParameters(IGameSession session)
+    private Dictionary<string, object?> BoardParameters(IGameSession session)
     {
-        var parameters = new Dictionary<string, object> { ["State"] = session.Save(), ["Controls"] = Controls(session) };
+        var parameters = new Dictionary<string, object?> { ["State"] = session.Save(), ["Controls"] = Controls(session) };
         if (Host.Game.BoardView.IsAssignableTo(typeof(IEditableBoard)))
+        {
             parameters[nameof(IEditableBoard.Change)] = (Func<Func<IGameSession, string?>, Task>)Host.ChangeAsync;
+            parameters[nameof(IEditableBoard.Ask)] = (Func<string, Task>)Host.HearAsync;
+        }
+
+        // Null too, because a component keeps the value of a parameter that is left out.
+        if (Host.Game.BoardView.IsAssignableTo(typeof(ISceneBoard)))
+            parameters[nameof(ISceneBoard.Scene)] = Host.Scene;
         return parameters;
+    }
+
+    /// <summary>Equal reactions are still two reactions, and each one plays from the start.</summary>
+    private object BurstKey(Reaction reaction)
+    {
+        if (!ReferenceEquals(reaction, _burst))
+            (_burst, _burstKey) = (reaction, new());
+        return _burstKey;
     }
 
     private RenderFragment Controls(IGameSession session) => @<div class="play-keys">

@@ -8,7 +8,8 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
     dotnet run --project src/PartyGameHelper.Server --launch-profile http
 
-Find your computer's address on the home Wi-Fi, such as 192.168.1.20. Your firewall may ask to allow the connection.
+The window shows the addresses to open, on this computer and on the home Wi-Fi, such as 192.168.1.20. Your firewall may
+ask to allow the connection.
 
 - Phone, iPhone or Android: open `http://192.168.1.20:5168`
 - TV: open `http://192.168.1.20:5168/tv` in its browser. On the phone, choose **Show on TV** and type the code.

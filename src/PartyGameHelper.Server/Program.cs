@@ -1,6 +1,7 @@
 using PartyGameHelper.Core;
 using PartyGameHelper.Games.ScoreBoard;
 using PartyGameHelper.Games.Tambola;
+using PartyGameHelper.Server;
 using PartyGameHelper.Server.Tv;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -17,6 +18,7 @@ var app = builder.Build();
 app.MapStaticAssets();
 app.MapTv();
 app.MapFallbackToFile("index.html");
+app.Lifetime.ApplicationStarted.Register(() => Console.WriteLine(StartMessage.Write(app.Urls, StartMessage.HomeAddresses())));
 app.Run();
 
 public partial class Program;

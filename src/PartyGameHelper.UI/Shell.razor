@@ -1,4 +1,4 @@
-@* The whole app: the home screen, the game being played, and the dialogs over them. *@
+@* The whole app: the page with all games, a game's start screen, the game being played, and the dialogs over them. *@
 @implements IDisposable
 @inject GameHost Host
 @inject VoiceControl Voice
@@ -13,15 +13,23 @@
 
 <div class="shell @(Host.Session is null ? "" : "is-playing")">
     <header class="bar">
-        <div class="bar-name">
-            @if (Host.Session is not null)
-            {
-                <h1>@Host.Game.Name</h1>
-            }
-        </div>
+        @if (Host.Session is not null)
+        {
+            <h1 class="bar-name">@Host.Game.Name</h1>
+        }
+        else if (Host.IsChosen)
+        {
+            <button type="button" class="bar-back" @onclick="() => Run(PlatformCommands.AllGames)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5l-7 7 7 7" /></svg>
+                @PlatformCommands.AllGames.Label
+            </button>
+        }
+        else
+        {
+            <h1 class="bar-name">Party Games Helper</h1>
+        }
         <button type="button" class="tool tool-tv @(Tv?.State == TvState.Connected ? "is-on" : "")" aria-label="@(Tv?.State == TvState.Connected ? "On TV" : "Show on TV")" @onclick="() => _tvOpen = true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2" /><path d="M8 21h8" stroke-linecap="round" /></svg>
-            <span>@(Tv?.State == TvState.Connected ? "On TV" : "Show on TV")</span>
         </button>
         <button type="button" class="tool tool-mic @(Voice.IsOn ? "is-on" : "")" aria-label="Voice commands" aria-pressed="@(Voice.IsOn ? "true" : "false")" @onclick="() => Voice.SetAsync(!Voice.IsOn)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" /><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3" /></svg>
@@ -81,29 +89,34 @@
             <DynamicComponent Type="Host.Game.BoardView" Parameters="BoardParameters(session)!" />
         </main>
     }
+    else if (_ready && Host.IsChosen)
+    {
+        var last = Host.LastSession(Host.Game);
+        <main class="home">
+            <section class="poster" @key="Host.Game.Id">
+                <h1>@Host.Game.Name</h1>
+                <p>@Host.Game.Description</p>
+                <div class="poster-keys">
+                    @if (last is not null)
+                    {
+                        <button type="button" class="key key-main" @onclick="() => Run(PlatformCommands.OpenLast)">
+                            @PlatformCommands.OpenLast.Label
+                            <small>@last.Summary</small>
+                        </button>
+                    }
+                    <button type="button" class="key @(last is null ? "key-main" : "")" @onclick="() => Run(PlatformCommands.StartNew)">
+                        @PlatformCommands.StartNew.Label
+                    </button>
+                </div>
+            </section>
+        </main>
+    }
     else if (_ready)
     {
-        <main class="home">
-            <h1>PartyGameHelper</h1>
+        <main class="games">
             @foreach (var game in Host.Games)
             {
-                var last = Host.LastSession(game);
-                <section class="poster" @key="game.Id">
-                    <h2>@game.Name</h2>
-                    <p>@game.Description</p>
-                    <div class="poster-keys">
-                        @if (last is not null)
-                        {
-                            <button type="button" class="key key-main" @onclick="() => RunFor(game, PlatformCommands.OpenLast)">
-                                @PlatformCommands.OpenLast.Label
-                                <small>@last.Summary</small>
-                            </button>
-                        }
-                        <button type="button" class="key @(last is null ? "key-main" : "")" @onclick="() => RunFor(game, PlatformCommands.StartNew)">
-                            @PlatformCommands.StartNew.Label
-                        </button>
-                    </div>
-                </section>
+                <GameCard Game="game" @key="game.Id" @onclick="() => Run(PlatformCommands.Choose(game))" />
             }
         </main>
     }
@@ -251,12 +264,6 @@
         }
         <button type="button" class="key" title="@PlatformCommands.Exit.Label" @onclick="() => Run(PlatformCommands.Exit)"><KeyFace Label="@PlatformCommands.Exit.Label" Icon="@PlatformCommands.Exit.Icon" /></button>
     </div>;
-
-    private Task RunFor(IGame game, GameCommand command)
-    {
-        Host.Select(game);
-        return Run(command);
-    }
 
     private async Task Run(GameCommand command)
     {

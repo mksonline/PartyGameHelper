@@ -1,0 +1,18 @@
+@namespace PartyGameHelper.UI
+@* A game on the page with all games: its picture and its name. The phone and the TV both use it. *@
+
+<button type="button" class="game-card" @attributes="Attributes">
+    <span class="game-picture" aria-hidden="true">
+        @if (Game.Thumbnail is { } picture)
+        {
+            <DynamicComponent Type="picture" />
+        }
+    </span>
+    <span class="game-name">@Game.Name</span>
+</button>
+
+@code {
+    [Parameter, EditorRequired] public IGame Game { get; set; } = default!;
+
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

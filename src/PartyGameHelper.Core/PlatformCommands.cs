@@ -32,20 +32,21 @@ public static class PlatformCommands
     public static readonly GameCommand Reset = new("reset", "Reset",
         ["reset", "reset {game}", "reset the game", "reset the board", "clear the board", "start over",
             .. Speech.Phrases("reset|restart|clear|empty|wipe|erase game|board|numbers|all_numbers|scores|all_scores|everything|all|it|session|{game}"), "restart",
-            .. Speech.Phrases("start|begin game again|from_the_beginning|from_start|from_scratch")],
+            .. Speech.Phrases("start|begin game again|from_the_beginning|from_start|from_scratch|from_zero"), .. Speech.Phrases("start|begin again from_zero|from_scratch|from_the_beginning"), "start again", "start from scratch", "start from the beginning", "play again"],
         Question: "Do you want to reset this game?",
         Icon: "M4 4.5v5h5M4.6 9.5a8 8 0 11-.4 4.6");
 
     public static readonly GameCommand Exit = new("exit", "Exit",
         ["exit", "exit {game}", "exit the game", "close {game}", "quit", "quit {game}",
             .. Speech.Phrases("exit|quit|close|leave|end|finish|stop|get_out_of|come_out_of from|out_of|- game|session|{game}|playing|playing_game|playing_{game}|app|here"),
-            "game over", "we are done", "we re done"],
+            "game over", "we are done", "we re done", "i am done playing", "i m done playing", "we are done playing", "we re done playing",
+            .. Speech.Phrases("go|take_me|take_us - |back - |to home|main|start - |screen|page|menu").Where(p => p.StartsWith("take") || (p.StartsWith("go back") && p.Split(' ')[^1] is "screen" or "page" or "menu"))],
         Question: "Do you want to exit this game?",
         Icon: "M13 3.5H5.5v17H13M10.5 12H21M17 8l4 4-4 4");
 
     /// <summary>Ends a long answer. Only available while one is being read.</summary>
     public static readonly GameCommand Stop = new("stop", "Stop",
-        ["stop", "stop it", "stop reading", "stop now", "stop talking", "enough", "that's enough", "quiet", "be quiet",
+        ["stop", "stop it", "shut up", "keep quiet", "stop reading", "stop now", "stop talking", "enough", "that's enough", "quiet", "be quiet",
             "silence", "hush", "stop there", "stop here", "okay stop", "that is enough", "no more", "skip", "skip it"]);
 
     /// <summary>Answers <see cref="GameHost.Asking"/>. Only available while there is a question.</summary>

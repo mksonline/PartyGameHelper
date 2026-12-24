@@ -13,10 +13,11 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
     [
         "pick next number", "pick the next number", "pick next", "pick a number", "pick number",
         "next", "next number", "next one", "call next",
-        .. Speech.Phrases("pick|select|choose|draw|call|generate|- next|another|new|random|one_more|next_random|one|- number|digit"),
-        .. Speech.Phrases("pick|select|choose|draw|call out|- next|next_one"), .. Speech.Phrases("pick|draw another|another_one"),
+        .. Speech.Phrases("pick|select|choose|draw|call|generate|- next|another|new|random|one_more|next_random|one|- number|digit").Where(p => p is not ("number" or "digit") and not ("one number" or "one digit")),
+        .. Speech.Phrases("pick|select|choose|draw|call|read out|- next|next_one|next_number"), .. Speech.Phrases("pick|draw another|another_one|one_more"),
         .. Speech.Phrases("give|give_me|give_us|get|get_me|show|show_me|show_us|tell|tell_me|tell_us|say|announce|have|see|bring|roll|go_to|move_to|what_is|what_s|whats next|another|new|random|one_more number|digit|one").Where(p => !p.EndsWith("another one") && !p.EndsWith("new one") && !p.EndsWith("more one") && !p.EndsWith("random one")),
-        "give me a number", "give us a number", "tell me a number", "go next", "next number is", "what comes next", "what is next", "what s next",
+        "give me a number", "give us a number", "tell me a number", "go next", "next number is", "what comes next", "what is next", "what s next", "continue",
+        "ready for the next one", "ready for the next number", "ready for next", "ready for next number", "we are ready for the next one", "we are ready for the next number", "we re ready for the next one", "we re ready for the next number",
     ], Icon: "M5 4.5v15L15.5 12zM19 4.5v15");
 
     /// <summary>Keeps the saved text well under what the TV accepts.</summary>

@@ -325,6 +325,157 @@ public class WaysToSayItTests
         }
     }
 
+    [Theory]
+    [InlineData("Tambola, recall the last five numbers", "The last 5 numbers, oldest first. 47, 90, 33, 8, 61.")]
+    [InlineData("Tambola what were our last five", "The last 5 numbers, oldest first. 47, 90, 33, 8, 61.")]
+    [InlineData("tell me all the numbers we've had", "7 numbers picked. 12, 5, 47, 90, 33, 8, 61.")]
+    [InlineData("what have you called so far", "7 numbers picked. 12, 5, 47, 90, 33, 8, 61.")]
+    [InlineData("start from the first number and read all", "7 numbers picked. 12, 5, 47, 90, 33, 8, 61.")]
+    [InlineData("count of numbers left", "7 picked, 83 left.")]
+    [InlineData("47 came or not", "Yes, 47 was picked.")]
+    [InlineData("I missed the last five, what were they", "The last 5 numbers, oldest first. 47, 90, 33, 8, 61.")]
+    [InlineData("rewind five numbers", "The last 5 numbers, oldest first. 47, 90, 33, 8, 61.")]
+    [InlineData("what five numbers came out just now", "The last 5 numbers, oldest first. 47, 90, 33, 8, 61.")]
+    [InlineData("tell everyone the last five numbers", "The last 5 numbers, oldest first. 47, 90, 33, 8, 61.")]
+    [InlineData("what were the five numbers before", "The last 5 numbers, oldest first. 47, 90, 33, 8, 61.")]
+    [InlineData("run through the last five numbers", "The last 5 numbers, oldest first. 47, 90, 33, 8, 61.")]
+    [InlineData("the final three numbers", "The last 3 numbers, oldest first. 33, 8, 61.")]
+    [InlineData("last couple of numbers", "The last 2 numbers, oldest first. 8, 61.")]
+    [InlineData("I couldn't hear that", "The last number was 61.")]
+    [InlineData("what did you call", "The last number was 61.")]
+    [InlineData("I didn't catch the number", "The last number was 61.")]
+    [InlineData("what was before that", "The number before 61 was 8.")]
+    [InlineData("read the full list", "7 numbers picked. 12, 5, 47, 90, 33, 8, 61.")]
+    [InlineData("recite every number so far", "7 numbers picked. 12, 5, 47, 90, 33, 8, 61.")]
+    [InlineData("give me a recap", "7 numbers picked. 12, 5, 47, 90, 33, 8, 61.")]
+    [InlineData("how many to go", "7 picked, 83 left.")]
+    [InlineData("was 46 there", "No, 46 has not been picked.")]
+    [InlineData("is 46 still left", "Yes, 46 is still left.")]
+    [InlineData("is 47 still left", "No, 47 was picked.")]
+    [InlineData("any winners yet", "No winners have been saved yet.")]
+    public async Task Tambola_more_questions(string said, string answer) => Assert.Equal(answer, await Answer(said));
+
+    [Theory]
+    [InlineData("what is still left")]
+    [InlineData("which ones haven't come yet")]
+    public async Task Tambola_more_left(string said) 
+    {
+        await Answer(said);
+        Assert.StartsWith("83 numbers left. 1, 2, 3, 4, 6,", _speaker.First);
+    }
+
+    [Theory]
+    [InlineData("call out the next number", "tambola", "pick-next")]
+    [InlineData("we are ready for the next one", "tambola", "pick-next")]
+    [InlineData("continue", "tambola", "pick-next")]
+    [InlineData("pick one more", "tambola", "pick-next")]
+    [InlineData("can we start again", "tambola", "reset")]
+    [InlineData("start again from zero", "score-board", "reset")]
+    [InlineData("let's play again", "tambola", "reset")]
+    [InlineData("start from scratch", "tambola", "reset")]
+    [InlineData("I am done playing", "tambola", "exit")]
+    [InlineData("take me back to the home screen", "tambola", "exit")]
+    [InlineData("start round 3", "score-board", "next-round")]
+    [InlineData("on to round three", "score-board", "next-round")]
+    [InlineData("round 3", "score-board", "next-round")]
+    public async Task More_commands(string said, string game, string command)
+    {
+        var host = await Playing(game, game == "tambola" ? Picked : "2\nPrasun|5,3\nSeema|2,");
+        await host.HearAsync(said);
+        if (command is "reset" or "exit")
+            Assert.Equal(command, host.Asking?.Id);
+        else
+            Assert.True(host.Session!.Save().StartsWith(command == "next-round" ? "3" : Picked + ","), host.Session.Save());
+    }
+
+    [Theory]
+    [InlineData("we have a new player, Raj", "+Raj")]
+    [InlineData("Raj is joining", "+Raj")]
+    [InlineData("Raj wants to play", "+Raj")]
+    [InlineData("put Raj in", "+Raj")]
+    [InlineData("include Raj please", "+Raj")]
+    [InlineData("can you add Raj", "+Raj")]
+    [InlineData("Add Raj", "+Raj")]
+    [InlineData("Seema is leaving", "-Seema")]
+    [InlineData("Seema left the game", "-Seema")]
+    [InlineData("get rid of Seema", "-Seema")]
+    [InlineData("take Seema off the board", "-Seema")]
+    [InlineData("Seema doesn't want to play anymore", "-Seema")]
+    [InlineData("Seema had 9 in round 1", "Seema 9,")]
+    [InlineData("Seema scored seven this time", "Seema 2,7")]
+    [InlineData("write down 7 for Seema", "Seema 2,7")]
+    [InlineData("log seven for Seema", "Seema 2,7")]
+    [InlineData("Seema round one should be 9", "Seema 9,")]
+    [InlineData("Seema gets a bonus of 5", "Seema 2,5")]
+    [InlineData("Manish loses 2 points", "Manish 4,4")]
+    [InlineData("take away 3 points from Manish", "Manish 4,3")]
+    [InlineData("take 5 off Manish", "Manish 4,1")]
+    [InlineData("Prasun 5, Seema 6, Manish 7", "Prasun 5,5;Seema 2,6;Manish 4,7")]
+    [InlineData("Prasun got 5 and Seema got 6", "Prasun 5,5;Seema 2,6;Manish 4,6")]
+    [InlineData("round 1 Prasun 1 Seema 0 Manish 8", "Prasun 1,3;Seema 0,;Manish 8,6")]
+    [InlineData("5 for Prasun, 6 for Seema and nothing for Manish", "Prasun 5,5;Seema 2,6;Manish 4,0")]
+    [InlineData("in round two Prasun scored minus 2 and Seema scored 10", "Prasun 5,-2;Seema 2,10;Manish 4,6")]
+    public async Task Score_board_more_changes(string said, string expected)
+    {
+        var host = await Playing("score-board", "2\nPrasun|5,3\nSeema|2,\nManish|4,6");
+        await host.HearAsync(said);
+        var board = Board(host);
+        if (expected[0] == '+')
+            Assert.Equal(["Prasun", "Seema", "Manish", expected[1..]], board.Players.Select(p => p.Name));
+        else if (expected[0] == '-')
+            Assert.Equal(["Prasun", "Manish"], board.Players.Select(p => p.Name));
+        else
+            Assert.All(expected.Split(';'), one => Assert.Equal(one, $"{one.Split(' ')[0]} {string.Join(',', board.Named(one.Split(' ')[0])!.Scores)}"));
+
+        await host.HearAsync("undo that");
+        Assert.Equal("2\nPrasun|5,3\nSeema|2,\nManish|4,6".Split('\n').Select(l => l.Split('|')[0]).Skip(1).Order(), board.Players.Select(p => p.Name).Order());
+        Assert.Equal([5, 3], board.Named("Prasun")!.Scores);
+        Assert.Equal([2, null], board.Named("Seema")!.Scores);
+        Assert.Equal([4, 6], board.Named("Manish")!.Scores);
+    }
+
+    [Theory]
+    [InlineData("who's the champion", "Manish is winning, with 10 points.")]
+    [InlineData("who is losing badly", "Seema is last, with 2 points. Go, Seema, go!")]
+    [InlineData("how much did Manish score last round", "Manish scored 6 in round 2.")]
+    [InlineData("who won the last round", "Manish won round 2, with 6.")]
+    [InlineData("how far behind is Seema", "Seema is number 3 of 3, with 2 points.")]
+    [InlineData("what did Prasun get in the previous round", "Prasun scored 5 in round 1.")]
+    [InlineData("tell me how much Manish has", "Manish scored 10.")]
+    [InlineData("how did everyone do in round 2", "Round 2. Manish, 6. Prasun, 3.")]
+    [InlineData("what's Manish on", "Manish scored 10.")]
+    public async Task Score_board_more_questions(string said, string answer) =>
+        Assert.Equal(answer, await Answer(said, "score-board", "2\nPrasun|5,3\nSeema|2,\nManish|4,6"));
+
+    [Theory]
+    [InlineData("where do we stand")]
+    [InlineData("show me the leaderboard")]
+    public async Task Everyones_score(string said) =>
+        Assert.StartsWith("After 2 rounds.", await Answer(said, "score-board", "2\nPrasun|5,3\nSeema|2,\nManish|4,6"));
+
+    [Theory]
+    [InlineData("tambola", Picked)]
+    [InlineData("score-board", "2\nPrasun|5,3\nSeema|2,\nManish|4,6")]
+    public async Task More_chatter_is_left_alone(string game, string state)
+    {
+        foreach (var said in (string[])
+        [
+            "who won the match yesterday", "last night was fun", "I need just one more", "what's the next movie", "we have five numbers left on my ticket",
+            "my last number was 5", "he is out", "next week is my birthday", "how many people are coming", "don't exit", "do not start again", "is it over",
+            "give me the number of the pizza place", "pass me the last piece", "Seema is getting tea", "Manish has two sisters", "give Seema 2 samosas",
+            "Prasun will be back in 5 minutes", "Seema go next", "who is hungry", "add more ice", "add sugar", "put it in", "put milk in", "remove your shoes",
+            "Manish turned 30", "one more round of drinks", "call Manish at 5", "Prasun don't cheat", "take Seema home", "Seema left her phone", "she is joining",
+            "he wants to play", "Everyone is joining", "Seema and Manish have 2 kids", "Prasun is 40 and Seema is 38", "go on", "keep going", "I am leaving",
+            "tell everyone dinner is ready", "round of applause", "I didn't hear the next question", "I missed the next round", "number", "Prasun and Seema are number 1",
+        ])
+        {
+            var host = await Playing(game, state);
+            Assert.True((await host.HearAsync(said)).Result == CommandResult.NotAvailable, $"“{said}” did something: {_speaker.Last}");
+            Assert.Equal(state, host.Session!.Save());
+            Assert.Null(host.Asking);
+        }
+    }
+
     private readonly Speaker _speaker = new();
 
     private static ScoreBoardSession Board(GameHost host) => (ScoreBoardSession)host.Session!;
@@ -362,7 +513,19 @@ public class WaysToSayItTests
 
     private sealed class Speaker : IAnnouncer
     {
-        public string? Last { get; set; }
+        private string? _last;
+
+        public string? First { get; private set; }
+
+        public string? Last
+        {
+            get => _last;
+            set
+            {
+                First = _last is null ? value : First;
+                _last = value;
+            }
+        }
 
         public Task SpeakAsync(string words)
         {

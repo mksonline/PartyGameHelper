@@ -16,6 +16,12 @@ public static partial class Speech
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.IgnorePatternWhitespace)]
     private static partial Regex Opening();
 
+    /// <summary>"I didn't hear the next number" asks to hear something again. It must never do anything.</summary>
+    public static bool SaysMissed(string sentence) => Missed().IsMatch(sentence);
+
+    [GeneratedRegex(@"\b(?:i|we)\s+(?:missed|forgot|(?:didn['’]?t|did\s+not|couldn['’]?t|could\s+not)\s+(?:hear|catch|get))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Missed();
+
     [GeneratedRegex(@"[\s,.!?:;]+(?:please|now|right\s+now|thanks|thank\s+you(?:\s+(?:very|so)\s+much)?|for\s+(?:me|us|everyone|everybody)|quickly|okay|ok|if\s+you\s+can|once\s+more)[\s,.!?:;]*$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Closing();

@@ -154,7 +154,7 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     {
         var names = PlatformCommands.Names(Game);
         var readings = Speech.Readings(words, names);
-        foreach (var reading in readings)
+        foreach (var reading in Speech.SaysMissed(words) ? [] : readings)
         {
             if (PhraseMatcher.Match(reading, names, Commands) is { } command)
                 return await RunAsync(command.Id);

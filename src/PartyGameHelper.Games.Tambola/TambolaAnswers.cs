@@ -22,7 +22,7 @@ public static class TambolaAnswers
     private static readonly HashSet<string> Picking = ["pick", "select", "call", "draw", "choose", "announce", "get", "say"];
 
     private static readonly HashSet<string> Requests =
-        ["say", "tell", "read", "repeat", "list", "announce", "speak", "give", "show", "hear", "know", "remind", "go", "what", "whats", "which"];
+        ["say", "tell", "read", "repeat", "list", "announce", "speak", "give", "show", "hear", "know", "remind", "go", "what", "whats", "which", "recall", "rewind", "recite", "run"];
 
     private static readonly HashSet<string> Checks =
         ["is", "was", "were", "has", "have", "had", "did", "do", "does", "if", "whether", "check", "are"];
@@ -35,6 +35,7 @@ public static class TambolaAnswers
         "be", "been", "that", "this", "these", "those", "them", "it", "we", "just", "there", "one", "ones", "were",
         "number", "numbers", "all", "every", "everything", "whole", "entire", "complete", "last", "latest", "previous", "recent", "recently", "current", "currently", "first", "most",
         "how", "many", "much", "more", "left", "remaining", "remain", "remains", "pending", "balance", "so", "far", "from", "start", "beginning", "end", "till", "until", "upto", "up", "now",
+        "everyone", "everybody", "our", "ve", "count", "still", "full", "list", "they", "came", "haven", "hasn", "t", "recap",
         "again", "loud", "aloud", "in", "order", "game", "board", "not", "yet", "already", "s", "back", "before", "through", "time", "once", "history",
     ];
 
@@ -43,7 +44,7 @@ public static class TambolaAnswers
     {
         ["digit"] = "number", ["digits"] = "numbers", ["figure"] = "number", ["figures"] = "numbers", ["nos"] = "numbers", ["num"] = "number", ["nums"] = "numbers",
         ["ball"] = "number", ["balls"] = "numbers", ["coin"] = "number", ["coins"] = "numbers", ["picks"] = "numbers", ["calls"] = "numbers",
-        ["past"] = "last", ["preceding"] = "previous", ["earlier"] = "previous",
+        ["past"] = "last", ["final"] = "last", ["havent"] = "not", ["hasnt"] = "not", ["couple"] = "2", ["preceding"] = "previous", ["earlier"] = "previous",
     };
 
     /// <summary>Ways to ask for the last number that don't name it.</summary>
@@ -51,7 +52,8 @@ public static class TambolaAnswers
     [
         "come again", "pardon", "pardon me", "i beg your pardon", "what was it", "what was that", "what did you say", "what did it say",
         .. Speech.Phrases("repeat|say|read|tell_me|tell it|that|number|this|last_one|- again|once_more|one_more_time|-").Where(p => p.Split(' ').Any(w => w is not ("say" or "read" or "tell" or "me" or "that" or "this" or "it"))),
-        "one more time", "once more", "once again",
+        "one more time", "once more", "once again", "what did you call", "what did you pick", "what did it call", "what did it pick",
+        .. Speech.Phrases("i|we didn_t|couldn_t|did_not|could_not|missed hear|catch|get|- that|it|number|that_number|the_last_one|that_one").Where(p => p.Contains("missed") != (p.Contains("hear") || p.Contains("catch") || p.Contains("get"))),
     ]);
 
     private static readonly string[] Ordinals =
@@ -82,6 +84,17 @@ public static class TambolaAnswers
                 words[i] = words[i] == "one" ? "number" : "numbers";
         }
 
+        if (words is ["what", "was" or "is", "before", "that" or "this" or "it"])
+            words = ["say", "number", "before"];
+        // "Which ones haven't come" asks for the numbers that are left.
+        if (words.Remove("haven") | words.Remove("hasn"))
+        {
+            words.RemoveAll(w => w is "t");
+            words.AddRange(["not", "number"]);
+        }
+        if (words.Contains("recap"))
+            words.AddRange(["all", "numbers"]);
+
         var place = TakeOrdinal(words);
         var numbers = TakeNumbers(words);
         if (words.Count == 0 || numbers.Count > 1 || (place is not null && numbers.Count > 0) || !words.All(Known.Contains))
@@ -96,13 +109,17 @@ public static class TambolaAnswers
         var first = Has("first");
         var open = Has("left", "remaining", "remain", "remains", "pending", "balance", "not");
 
-        if (Has("many", "much"))
-            return number is null && place is null && !last && !first && (saysNumber || open || saysPicked || (Has("more") && Has("go")))
+        if (Has("many", "much", "count"))
+            return number is null && place is null && !last && !first && (saysNumber || open || saysPicked || Has("go"))
                 ? [$"{picked.Count} picked, {TambolaSession.Highest - picked.Count} left."]
                 : null;
 
         if (place is { } nth)
             return saysNumber || saysPicked ? At(picked, nth, fromEnd: last) : null;
+
+        // "The five numbers before" are the last five, and so are "five numbers that came out just now".
+        if (number is not null && ((Has("numbers") && Has("before", "just")) || Has("rewind")))
+            last = true;
 
         // "The previous number" is the one before the one that everybody sees. "The previous 5 numbers" are the last 5.
         if (number is null && (Has("before") || (Has("previous") && !Has("numbers"))))
@@ -110,25 +127,32 @@ public static class TambolaAnswers
         last |= Has("previous") || (number is not null && Has("back") && Has("go"));
 
         if (number is { } wanted && !last && !first)
-            return wanted is >= 1 and <= TambolaSession.Highest && ((saysPicked && words.Any(Checks.Contains)) || Has("check"))
+        {
+            if (wanted is < 1 or > TambolaSession.Highest)
+                return null;
+            if (open && Has("left", "remaining", "pending") && words[0] is "is")
+                return [picked.Contains(wanted) ? $"No, {wanted} was picked." : $"Yes, {wanted} is still left."];
+            return ((saysPicked && Has("or") && Has("not")) || (saysPicked || (Has("there") && words[0] is "is" or "was")) && words.Any(Checks.Contains)) || Has("check")
                 ? [picked.Contains(wanted) ? $"Yes, {wanted} was picked." : $"No, {wanted} has not been picked."]
                 : null;
+        }
 
         // "It was the last one" tells something.
         if ((!saysNumber && !asks && number is null) || (words[0] is ("it" or "that" or "this") && !asks))
             return null;
 
-        if (last || first)
+        // "Start from the first number and read all"
+        if ((last || first) && !(first && number is null && Has("all", "every")))
             return Some(picked, number ?? (Has("numbers") ? Math.Clamp(picked.Count, 1, UsualCount) : 1), first);
 
-        if (saysNumber && open)
+        if (open && (saysNumber || words is ["what", ..] or ["whats", ..]))
         {
             var left = Enumerable.Range(1, TambolaSession.Highest).Except(picked).ToArray();
             return left.Length == 0 ? NoneLeft : InParts($"{Count(left.Length)} left", left);
         }
 
-        if (Has("all", "every", "everything", "whole", "entire", "complete", "history") ? saysNumber || saysPicked || Has("say", "tell", "read", "list", "repeat", "show", "history")
-            : Has("numbers") && (saysPicked || asks))
+        if (Has("all", "every", "everything", "whole", "entire", "complete", "history", "full") ? saysNumber || saysPicked || Has("say", "tell", "read", "list", "repeat", "show", "history")
+            : (Has("numbers") && (saysPicked || asks)) || (Has("far") && saysPicked && words[0] is "what" or "which"))
         {
             var backwards = words.IndexOf("end") is >= 0 and var end && words.IndexOf("start") > end;
             return picked.Count == 0 ? NonePicked

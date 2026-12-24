@@ -46,7 +46,7 @@ public static class TambolaScore
         "can", "could", "would", "will", "you", "i", "want", "to", "hear", "know", "me", "us", "the", "a", "of", "s",
         "is", "are", "was", "were", "been", "have", "had", "all", "every", "everyone", "anything", "so", "far", "until", "now", "and", "in", "this",
         "tell", "say", "speak", "read", "list", "announce", "give", "show", "repeat", "out", "loud", "up", "again",
-        "name", "names", "prize", "prizes", "keeper", "game", "whats", "yet",
+        "name", "names", "prize", "prizes", "any", "keeper", "game", "whats", "yet",
     ];
 
     /// <summary>Writes the win as a standard sentence, using the first guess that names a usual prize.</summary>
@@ -99,7 +99,7 @@ public static class TambolaScore
             return null;
 
         var names = words.Where(w => !Known.Contains(w)).ToArray();
-        var asksWho = words.Any(Naming.Contains) || (words.Any(Asking.Contains) && words.Any(Winning.Contains));
+        var asksWho = words.Any(Naming.Contains) || (words is ["any", ..] && words.Any(Winning.Contains)) || (words.Any(Asking.Contains) && words.Any(Winning.Contains));
         if (!asksWho && !(prize is not null && words.Contains("who")))
             return null;
 

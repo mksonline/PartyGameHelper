@@ -12,17 +12,17 @@ public static class ScoreBoardAnswers
     private const int LongestPart = 200;
 
     private static readonly HashSet<string> Top =
-        ["winning", "winner", "winners", "won", "wins", "win", "leading", "leader", "leaders", "lead", "first", "ahead", "top", "front", "highest", "best", "most", "maximum"];
+        ["winning", "winner", "winners", "won", "wins", "win", "leading", "leader", "leaders", "lead", "first", "ahead", "top", "front", "highest", "best", "most", "maximum", "champion"];
 
     // "Loosing" is how "losing" is often written.
     private static readonly HashSet<string> Bottom =
         ["losing", "loosing", "loser", "losers", "looser", "lost", "loses", "lose", "last", "behind", "bottom", "lowest", "trailing", "worst", "least", "fewest", "minimum"];
 
     private static readonly HashSet<string> Scoring =
-        ["score", "scores", "scored", "scoring", "point", "points", "total", "totals", "doing", "got", "made", "tally", "stats", "stat", "statistics", "standing", "standings", "status"];
+        ["score", "scores", "scored", "scoring", "point", "points", "total", "totals", "doing", "got", "made", "tally", "stats", "stat", "statistics", "standing", "standings", "status", "leaderboard"];
 
     private static readonly HashSet<string> Everyone =
-        ["all", "everyone", "everyones", "everybody", "everybodys", "every", "each", "players", "stats", "stat", "statistics", "standings", "scores", "totals", "board", "scoreboard"];
+        ["all", "everyone", "everyones", "everybody", "everybodys", "every", "each", "players", "stats", "stat", "statistics", "standings", "scores", "totals", "board", "scoreboard", "leaderboard"];
 
     /// <summary>One word outside these and the players' names means that the sentence was about something else.</summary>
     private static readonly HashSet<string> Known =
@@ -31,7 +31,7 @@ public static class ScoreBoardAnswers
         "who", "whos", "what", "whats", "how", "much", "many", "which", "player", "can", "could", "would", "will", "you", "i", "want", "to", "hear",
         "know", "me", "us", "the", "a", "of", "for", "at", "is", "are", "was", "were", "be", "has", "have", "had", "did", "does", "do", "s",
         "tell", "say", "speak", "read", "list", "announce", "give", "show", "repeat", "out", "loud", "so", "far", "now", "right", "currently",
-        "in", "on", "by", "and", "with", "this", "that", "game", "till", "until", "again", "their", "his", "her", "one", "please", "come", "coming", "came", "played", "playing", "play", "there", "people", "names", "get", "much", "we", "it", "beating", "number",
+        "in", "on", "by", "and", "with", "this", "that", "game", "till", "until", "again", "their", "his", "her", "one", "please", "come", "coming", "came", "played", "playing", "play", "there", "people", "names", "get", "much", "we", "it", "beating", "number", "badly", "where", "far",
     ];
 
     private static readonly HashSet<string> Placing = ["position", "place", "rank", "ranked", "ranking", "placed", "standing", "stand", "stands"];
@@ -81,7 +81,7 @@ public static class ScoreBoardAnswers
         if (numberOne)
             words.RemoveRange(words.IndexOf("number"), 2);
         var saysRound = words.Contains("round") || words.Contains("rounds");
-        var round = ScoreBoardWords.TakeRound(words, board);
+        var round = ScoreBoardWords.TakeRound(words, board, orLast: true);
         words.RemoveAll(w => w is "round" or "rounds");
 
         int? place = null;
@@ -103,12 +103,12 @@ public static class ScoreBoardAnswers
 
         if (player is not null)
         {
-            if (round is null && (words.Any(Placing.Contains) || (place is not null && words[0] == "is")))
+            if (round is null && (words.Any(Placing.Contains) || (words.Contains("far") && words.Any(w => w is "behind" or "ahead")) || (place is not null && words[0] == "is")))
                 return (Topic.Position, player, null);
             // "Is Prasun winning?" is best answered with who is.
             if (round is null && words[0] == "is" && (top || bottom))
                 return (bottom ? Topic.Losing : Topic.Winning, null, null);
-            return scoring || words.Contains("get") || (words.Contains("how") && words.Contains("many")) ? (Topic.OnePlayer, player, round) : default;
+            return scoring || words.Contains("get") || words is ["what" or "whats", "on"] or ["what", "is", "on"] || (words.Contains("how") && words.Any(w => w is "many" or "much")) ? (Topic.OnePlayer, player, round) : default;
         }
 
         // "Did you win?" is meant for someone in the room.
@@ -118,7 +118,7 @@ public static class ScoreBoardAnswers
         var asksWho = words.Any(w => w is "who" or "whos" or "which" or "what" or "whats" or "tell" or "say" or "show");
         if (round is not null)
             return asksWho && bottom ? (Topic.RoundLoser, null, round) : asksWho && top ? (Topic.RoundWinner, null, round)
-                : scoring ? (Topic.RoundScores, null, round) : default;
+                : scoring || (words[0] == "how" && words.Contains("do")) ? (Topic.RoundScores, null, round) : default;
         if (saysRound)
             return !top && !bottom && !scoring && words.Any(w => w is "which" or "what" or "whats" or "how") ? (Topic.WhichRound, null, null) : default;
         if (place is not null)
@@ -128,10 +128,10 @@ public static class ScoreBoardAnswers
             return (Topic.Losing, null, null);
         if (asksWho && top)
             return (Topic.Winning, null, null);
-        if (words.Contains("playing") || (words.Any(w => w is "player" or "players" or "people" or "names") && !scoring))
+        if (words.Contains("playing") || (words.Any(w => w is "player" or "players" or "people" or "names") && !scoring && !words.Contains("coming")))
             return asksWho || words.Any(w => w is "how" or "list" or "read" or "all") ? (Topic.Players, null, null) : default;
 
-        return (scoring || words.Any(Placing.Contains)) && (asksWho || words.Any(Everyone.Contains) || words.Count == 1) ? (Topic.Everyone, null, null) : default;
+        return (scoring || words.Any(Placing.Contains)) && (asksWho || words.Any(Everyone.Contains) || words.Count == 1 || words[0] == "where") ? (Topic.Everyone, null, null) : default;
     }
 
     private static string Position(Player player, ScoreBoardSession board) =>

@@ -89,6 +89,18 @@ It also answers questions, such as "what was the last number", "say last 4 numbe
 "how many numbers are left", "which numbers are left" and "was 47 picked". A long answer stops at "Stop", which is heard in the pause after
 every ten numbers, or at a tap. A game answers questions in `IGameSession.Answer`.
 
+People word the same thing in many ways, and `Speech` in Core handles what is common to every game:
+
+- **Politeness and names:** "Hey Tambola, can you please tell me the last 5 digits" is read without the opening, the
+  closing and the game's name. A sentence such as "I didn't hear the next number" can only ask, never pick.
+- **Mishearings:** "las t5 numbers" becomes "last 5 numbers", and "nest round" becomes "next round".
+- **Yes and no** in someone's own words, such as "yeah, go ahead" and "of course not".
+- **Patterns:** `Speech.Phrases("start|begin a|- new_game")` lists every wording of a command.
+
+Questions and scores are understood by the words in them, and one unknown word means that it was chatter.
+`WaysToSayItTests` holds the sentences that have been tried, and the chatter that must do nothing. When a sentence isn't
+understood, add it there first.
+
 - The microphone is closed until it is turned on, and while the app is speaking.
 - The phone's or browser's own speech service turns speech into words, and may send the sound over the internet to do it.
 - Browsers only open the microphone on an `https` address or on `localhost`, so voice does not work on a phone that
@@ -99,6 +111,8 @@ every ten numbers, or at a tap. A game answers questions in `IGameSession.Answer
 | Say | What happens |
 | --- | --- |
 | "Add player Manish", "Remove Prasun" | A player joins or leaves. "Add players Manish, Seema and Prasun" adds three. |
+| "Prasun 5, Seema 6, Manish 7" | Fills in several scores of the current round. "Round 2, Prasun 5, Seema 6" names the round. One undo takes them all back. |
+| "Give Seema 7 points", "Take 3 points from Manish" | Adds to or takes from the score of that round. |
 | "Next round" | The next number follows by itself. Only the last round can be removed ("Remove last round"). |
 | "Prasun, round 1, 5" | Fills in or corrects that score. "Round 1, Prasun, 5" works too. "Prasun scored 5" fills in the current round. |
 | "Undo" | Takes back the last change, up to 50 of them, until the app is closed. |

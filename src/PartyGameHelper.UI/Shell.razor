@@ -1,6 +1,7 @@
 @* The whole app: the home screen, the game being played, and the dialogs over them. *@
 @implements IDisposable
 @inject GameHost Host
+@inject VoiceControl Voice
 @inject IJSRuntime Js
 
 @foreach (var game in Host.Games)
@@ -16,9 +17,12 @@
                 <h1>@Host.Game.Name</h1>
             }
         </div>
-        <button type="button" class="tool @(Tv?.State == TvState.Connected ? "is-on" : "")" @onclick="() => _tvOpen = true">
+        <button type="button" class="tool tool-tv @(Tv?.State == TvState.Connected ? "is-on" : "")" aria-label="@(Tv?.State == TvState.Connected ? "On TV" : "Show on TV")" @onclick="() => _tvOpen = true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2" /><path d="M8 21h8" stroke-linecap="round" /></svg>
-            @(Tv?.State == TvState.Connected ? "On TV" : "Show on TV")
+            <span>@(Tv?.State == TvState.Connected ? "On TV" : "Show on TV")</span>
+        </button>
+        <button type="button" class="tool @(Voice.IsOn ? "is-on" : "")" aria-label="Voice commands" aria-pressed="@(Voice.IsOn ? "true" : "false")" @onclick="() => Voice.SetAsync(!Voice.IsOn)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" /><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3" /></svg>
         </button>
         <button type="button" class="tool" aria-label="@(Host.Muted ? "Turn sound on" : "Turn sound off")" @onclick="() => Host.Muted = !Host.Muted">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
@@ -50,6 +54,11 @@
     @if (Tv is { State: not TvState.Connected } lost && !_tvOpen)
     {
         <p class="notice" role="status">TV @lost.Code isn't answering. The game carries on here.</p>
+    }
+
+    @if (VoiceNotice is { } voiceNotice)
+    {
+        <p class="notice" role="status">@voiceNotice</p>
     }
 
     @if (Host.Session is { } session)
@@ -113,9 +122,32 @@
 
     private TvScreen? Tv => Host.Screen as TvScreen;
 
+    private string? VoiceNotice => Voice switch
+    {
+        { Problem: VoiceProblem.NotSupported } => "This device can't listen for commands. Use the buttons.",
+        { Problem: VoiceProblem.NotAllowed } => "The microphone is blocked. Allow it in the settings for this app or browser, then tap the microphone again.",
+        { Problem: VoiceProblem.NotSecure } => "Browsers only allow the microphone on an https address. Use the buttons here.",
+        { Problem: VoiceProblem.NoService } => "Voice commands need the internet. Check the connection, then tap the microphone again.",
+        { IsOn: false } => null,
+        { LastHeard: { Outcome.Result: CommandResult.NotAvailable } heard } => $"Heard “{Shorten(heard.Words)}”. Try {Suggestions}.",
+        { LastHeard: { } heard } => $"Heard “{Shorten(heard.Words)}”.",
+        _ => $"Listening. Say {Suggestions}.",
+    };
+
+    // The first phrase of each command is the one to teach. Those that could clear a game come last.
+    private string Suggestions => string.Join(" or ", Host.Commands
+        .OrderBy(c => c.ConfirmFirst)
+        .Take(2)
+        .Select(c => c.Phrases[0].Replace("{game}", Host.Game.Name))
+        .Select(p => $"“{char.ToUpperInvariant(p[0])}{p[1..]}”"));
+
+    private static string Shorten(string words) => words.Length <= 40 ? words : words[..40].TrimEnd() + "…";
+
     protected override async Task OnInitializedAsync()
     {
         Host.Changed += Refresh;
+        Voice.Changed += Refresh;
+        Voice.Heard += OnHeard;
         await Host.InitializeAsync();
         _ready = true;
         _canFullScreen = await Js.InvokeAsync<bool>("partyGameHelper.canFullScreen");
@@ -161,6 +193,18 @@
         await Js.InvokeVoidAsync("partyGameHelper.keepAwake", Host.Session is not null);
     }
 
+    private void OnHeard(HeardWords heard) => _ = InvokeAsync(async () =>
+    {
+        // Voice opens the same question as the button. Answering it takes a tap, so a misheard word can't clear a game.
+        if (heard.Outcome.Result == CommandResult.NeedsConfirmation)
+            _asking = heard.Outcome.Command;
+        else if (heard.Outcome.Result == CommandResult.Done)
+            _asking = null;
+
+        StateHasChanged();
+        await Js.InvokeVoidAsync("partyGameHelper.keepAwake", Host.Session is not null);
+    });
+
     private async Task Rest(GameCommand command)
     {
         _resting = command;
@@ -183,6 +227,8 @@
     public void Dispose()
     {
         Host.Changed -= Refresh;
+        Voice.Changed -= Refresh;
+        Voice.Heard -= OnHeard;
         _self?.Dispose();
     }
 }

@@ -34,7 +34,7 @@ address put into `MauiProgram.cs`.
 | --- | --- |
 | `PartyGameHelper.Core` | The rules of the platform: `IGame`, `IGameSession`, commands, saving, speaking, second screens. No game and no user interface. |
 | `PartyGameHelper.Games.Tambola` | Tambola: how it picks numbers, and how its board looks. |
-| `PartyGameHelper.UI` | The screens around every game: home, buttons, dialogs, full screen, sound. |
+| `PartyGameHelper.UI` | The screens around every game: home, buttons, dialogs, full screen, sound, voice. |
 | `PartyGameHelper.Web` | The app that runs in a phone's browser. |
 | `PartyGameHelper.Android` | The same app as an installable APK, with Android's own voice and always full screen. |
 | `PartyGameHelper.Server` | Serves the app and the TV page, and passes the board from phone to TV. |
@@ -50,14 +50,26 @@ sound and the TV come from the platform, so a new game gets them without extra w
 
 ## Where voice, Matter and casting plug in
 
-- **Voice:** pass the words that were heard to `GameHost.HearAsync`. Pause listening while `GameHost.IsSpeaking`.
+- **Voice:** `VoiceControl` listens through an `IVoiceInput`, one for browsers and one for Android. See below.
 - **Matter:** call `GameHost.RunAsync` with a command id, such as `pick-next`.
 - Either one can get `NeedsConfirmation` back when a game in progress would be lost.
 - **Another way to reach a TV:** implement `IGameScreen` and pass it to `GameHost.ConnectScreenAsync`.
 
+## Voice commands
+
+Tap the microphone and say what you want, such as "Next please", "Pick next number", "Open last session",
+"Start new session", "Reset" or "Exit Tambola". The whole sentence has to be a command, so that chatter does nothing.
+Reset and starting over a game in progress still ask for a tap. Each command lists its phrases in C#
+(`PlatformCommands` and the game's own session), and a game lists how its name gets misheard in `NameMishearings`.
+
+- The microphone is closed until it is turned on, and while a number is being spoken.
+- The phone's or browser's own speech service turns speech into words, and may send the sound over the internet to do it.
+- Browsers only open the microphone on an `https` address or on `localhost`, so voice does not work on a phone that
+  opens the `http://192.168...` address above.
+
 ## Not built yet
 
-Voice listening, Matter, starting the TV with Google Cast, and inviting players.
+Matter, starting the TV with Google Cast, and inviting players.
 The TV page has been tried in desktop Chrome only, not on a real TV.
 
 The Baloo 2 typeface is used under the SIL Open Font License, included beside the font file.

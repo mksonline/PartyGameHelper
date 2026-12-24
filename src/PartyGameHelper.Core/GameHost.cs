@@ -99,7 +99,7 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
 
     /// <summary>Runs the command that the words ask for. In-app listening calls this.</summary>
     public Task<CommandOutcome> HearAsync(string words) =>
-        PhraseMatcher.Match(words, Game.Name, Commands) is { } command
+        PhraseMatcher.Match(words, [Game.Name, .. Game.NameMishearings], Commands) is { } command
             ? RunAsync(command.Id)
             : Task.FromResult(new CommandOutcome(CommandResult.NotAvailable));
 

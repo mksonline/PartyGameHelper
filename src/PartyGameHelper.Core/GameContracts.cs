@@ -16,6 +16,9 @@ public interface IGame
 
     string Name { get; }
 
+    /// <summary>What speech recognition tends to write when someone says <see cref="Name"/>.</summary>
+    IReadOnlyList<string> NameMishearings => [];
+
     string Description { get; }
 
     /// <summary>

@@ -10,7 +10,9 @@ builder.RootComponents.Add<App>("#app");
 builder.Services.AddScoped(_ => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 builder.Services.AddScoped<ISessionStore, BrowserSessionStore>();
 builder.Services.AddScoped<IAnnouncer, BrowserAnnouncer>();
+builder.Services.AddScoped<IVoiceInput, BrowserVoiceInput>();
 builder.Services.AddScoped<GameHost>();
+builder.Services.AddScoped<VoiceControl>();
 
 // Every game the platform offers. Add new games here and in PartyGameHelper.Server/Program.cs.
 builder.Services.AddSingleton<IGame, TambolaGame>();

@@ -1,0 +1,151 @@
+namespace PartyGameHelper.Core;
+
+public enum VoiceProblem
+{
+    /// <summary>This device or browser has no speech recognition.</summary>
+    NotSupported,
+
+    /// <summary>The person, or the device's settings, said no to the microphone.</summary>
+    NotAllowed,
+
+    /// <summary>Browsers only open the microphone on a secure (https) address.</summary>
+    NotSecure,
+
+    /// <summary>The speech service can't be reached, usually because there is no internet.</summary>
+    NoService,
+}
+
+/// <summary>Turns speech into words. Each kind of device implements this.</summary>
+public interface IVoiceInput
+{
+    /// <summary>
+    /// Listens until <see cref="StopAsync"/>, reporting to <paramref name="listener"/>. Problems are
+    /// reported there too, not thrown.
+    /// </summary>
+    Task StartAsync(IVoiceListener listener);
+
+    /// <summary>Lets go of the microphone.</summary>
+    Task StopAsync();
+}
+
+public interface IVoiceListener
+{
+    /// <summary>Something was said. Recognizers are often unsure, so they give several guesses, best first.</summary>
+    Task HeardAsync(IReadOnlyList<string> guesses);
+
+    /// <summary>Listening has stopped and won't start again by itself.</summary>
+    Task StoppedAsync(VoiceProblem problem);
+}
+
+/// <param name="Words">The guess that was a command, or else the best guess.</param>
+public sealed record HeardWords(string Words, CommandOutcome Outcome);
+
+/// <summary>
+/// Listens for commands while it is turned on. Lets go of the microphone while the app is speaking,
+/// so that it doesn't hear itself.
+/// </summary>
+public sealed class VoiceControl : IVoiceListener, IDisposable
+{
+    private readonly GameHost _host;
+    private readonly IVoiceInput _input;
+    private readonly SemaphoreSlim _oneAtATime = new(1, 1);
+    private bool _microphoneOpen;
+
+    public VoiceControl(GameHost host, IVoiceInput input)
+    {
+        _host = host;
+        _input = input;
+        _host.Changed += FollowHost;
+    }
+
+    /// <summary>True when the person has asked the app to listen, even while it pauses to speak.</summary>
+    public bool IsOn { get; private set; }
+
+    /// <summary>Why listening stopped, or null.</summary>
+    public VoiceProblem? Problem { get; private set; }
+
+    /// <summary>The last thing heard since listening was turned on.</summary>
+    public HeardWords? LastHeard { get; private set; }
+
+    /// <summary>Raised when <see cref="IsOn"/> or <see cref="Problem"/> changes.</summary>
+    public event Action? Changed;
+
+    /// <summary>Raised after words were heard and any command in them has run.</summary>
+    public event Action<HeardWords>? Heard;
+
+    public async Task SetAsync(bool on)
+    {
+        IsOn = on;
+        Problem = null;
+        LastHeard = null;
+        Changed?.Invoke();
+        await UpdateMicrophoneAsync();
+    }
+
+    async Task IVoiceListener.HeardAsync(IReadOnlyList<string> guesses)
+    {
+        // Words can still arrive just after the microphone was told to close.
+        if (!IsOn || _host.IsSpeaking || guesses.Count == 0)
+            return;
+
+        var heard = new HeardWords(guesses[0], new(CommandResult.NotAvailable));
+        foreach (var guess in guesses)
+        {
+            var outcome = await _host.HearAsync(guess);
+            if (outcome.Result == CommandResult.NotAvailable)
+                continue;
+
+            heard = new(guess, outcome);
+            break;
+        }
+
+        LastHeard = heard;
+        Heard?.Invoke(heard);
+    }
+
+    Task IVoiceListener.StoppedAsync(VoiceProblem problem)
+    {
+        IsOn = false;
+        Problem = problem;
+        Changed?.Invoke();
+
+        // Not awaited, because a device may report a problem while it is still being started.
+        _ = UpdateMicrophoneAsync();
+        return Task.CompletedTask;
+    }
+
+    private void FollowHost() => _ = UpdateMicrophoneAsync();
+
+    private async Task UpdateMicrophoneAsync()
+    {
+        await _oneAtATime.WaitAsync();
+        try
+        {
+            var open = IsOn && !_host.IsSpeaking;
+            if (open == _microphoneOpen)
+                return;
+
+            _microphoneOpen = open;
+            await (open ? _input.StartAsync(this) : _input.StopAsync());
+        }
+        catch (Exception)
+        {
+            // Nothing was reported, so say the least specific thing. The buttons still work.
+            _microphoneOpen = false;
+            IsOn = false;
+            Problem = VoiceProblem.NotSupported;
+            Changed?.Invoke();
+        }
+        finally
+        {
+            _oneAtATime.Release();
+        }
+    }
+
+    public void Dispose()
+    {
+        _host.Changed -= FollowHost;
+        IsOn = false;
+        _ = UpdateMicrophoneAsync();
+    }
+}

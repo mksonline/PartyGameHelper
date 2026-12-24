@@ -25,10 +25,37 @@ public static class PhraseMatcher
             .Select(p => (Command: command, Core: Cores.GetOrAdd(p, Core)))).ToList();
         if (phrases.Find(p => p.Core == heard).Command is { } exact)
             return exact;
+        if (Repeated(heard.Split(' '), phrases) is { } repeated)
+            return repeated;
 
         var vocabulary = phrases.SelectMany(p => p.Core.Split(' ')).ToHashSet();
         var mended = string.Join(' ', Speech.Mend(heard.Split(' '), vocabulary));
         return mended == heard ? null : phrases.Find(p => p.Core == mended).Command;
+    }
+
+    /// <summary>
+    /// "Next number, next number!" is one impatient request too. Every word has to belong to the same command.
+    /// </summary>
+    private static GameCommand? Repeated(string[] heard, List<(GameCommand Command, string Core)> phrases)
+    {
+        foreach (var command in phrases.GroupBy(p => p.Command, p => p.Core.Split(' ')))
+        {
+            // Marks how far into the sentence whole phrases can reach.
+            var reached = new bool[heard.Length + 1];
+            reached[0] = true;
+            for (var at = 0; at < heard.Length; at++)
+            {
+                if (!reached[at])
+                    continue;
+                foreach (var phrase in command.Where(p => heard.AsSpan(at).StartsWith(p)))
+                    reached[at + phrase.Length] = true;
+            }
+
+            if (reached[^1])
+                return command.Key;
+        }
+
+        return null;
     }
 
     /// <summary>Lower case, without punctuation, "please" and repeated words.</summary>

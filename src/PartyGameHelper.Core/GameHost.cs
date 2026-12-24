@@ -52,6 +52,9 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     /// <summary>True while the app is speaking. Voice listening should pause so it doesn't hear itself.</summary>
     public bool IsSpeaking => _speaking > 0;
 
+    /// <summary>True when the sound is on, but this device made no sound when it last had something to say.</summary>
+    public bool CantSpeak => !Muted && !_screenSpeaks && announcer.IsSilent;
+
     /// <summary>True while a long answer is being read out, including the pauses in it.</summary>
     public bool IsReading => _reading is not null;
 

@@ -113,7 +113,7 @@ public static class TambolaScore
             return InParts(matches);
 
         return names.Length > 0 ? null
-            : [prize is null ? "No winners have been saved yet." : $"Nobody has completed {prize.Value.Prize} yet."];
+            : [prize is null ? "Eh! No winners recorded yet." : $"Nobody has completed {prize.Value.Prize} yet."];
     }
 
     private static List<string> InParts(IEnumerable<string> wins)

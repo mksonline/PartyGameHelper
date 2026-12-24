@@ -96,5 +96,5 @@ public class ScoreKeeperTests
 
     [Fact]
     public void Says_so_when_nobody_has_won() =>
-        Assert.Equal(["No winners have been saved yet."], new TambolaSession().Answer("who won what")!);
+        Assert.Equal(["Eh! No winners recorded yet."], new TambolaSession().Answer("who won what")!);
 }

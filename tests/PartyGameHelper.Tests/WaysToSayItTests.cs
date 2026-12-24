@@ -352,7 +352,7 @@ public class WaysToSayItTests
     [InlineData("was 46 there", "No, 46 has not been picked.")]
     [InlineData("is 46 still left", "Yes, 46 is still left.")]
     [InlineData("is 47 still left", "No, 47 was picked.")]
-    [InlineData("any winners yet", "No winners have been saved yet.")]
+    [InlineData("any winners yet", "Eh! No winners recorded yet.")]
     public async Task Tambola_more_questions(string said, string answer) => Assert.Equal(answer, await Answer(said));
 
     [Theory]

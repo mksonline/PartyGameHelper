@@ -16,9 +16,15 @@ public sealed class BrowserSessionStore(IJSRuntime js) : ISessionStore
 
 public sealed class BrowserAnnouncer(IJSRuntime js) : IAnnouncer
 {
-    public async Task SpeakAsync(string words) => await js.InvokeVoidAsync("partyVoice.speak", words, null);
+    public bool IsSilent { get; private set; }
 
-    public async Task SpeakAsync(string words, Reaction reaction) => await js.InvokeVoidAsync("partyVoice.speak", words, reaction);
+    public Task SpeakAsync(string words) => SayAsync(words, null);
+
+    public Task SpeakAsync(string words, Reaction reaction) => SayAsync(words, reaction);
+
+    // The answer is null when newer words cut these off, which says nothing about the voice.
+    private async Task SayAsync(string words, Reaction? reaction) =>
+        IsSilent = !(await js.InvokeAsync<bool?>("partyVoice.speak", words, reaction) ?? !IsSilent);
 
     public async Task StopAsync() => await js.InvokeVoidAsync("partyVoice.hush");
 }

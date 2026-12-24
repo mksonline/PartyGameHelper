@@ -6,13 +6,14 @@ namespace PartyGameHelper.Tests;
 public class VoiceControlTests
 {
     private readonly Announcer _announcer = new();
+    private readonly NoStore _store = new();
     private readonly Microphone _microphone = new();
     private readonly GameHost _host;
     private readonly VoiceControl _voice;
 
     public VoiceControlTests()
     {
-        _host = new([new TambolaGame()], new NoStore(), _announcer);
+        _host = new([new TambolaGame()], _store, _announcer);
         _voice = new(_host, _microphone) { PauseInAnswers = TimeSpan.FromMilliseconds(200) };
     }
 
@@ -53,6 +54,59 @@ public class VoiceControlTests
 
         Assert.Equal("1 of 90 picked", _host.Session!.Summary);
         Assert.Equal("next", _voice.LastHeard!.Words);
+    }
+
+    [Theory]
+    [InlineData("next number next number next number")]
+    [InlineData("Next number, next number please")]
+    [InlineData("next next number pick next number")]
+    public async Task A_command_repeated_in_one_breath_runs_once(string words)
+    {
+        await StartAsync();
+        await _voice.SetAsync(true);
+        await _microphone.Say(words);
+        Assert.Equal("1 of 90 picked", _host.Session!.Summary);
+    }
+
+    [Theory]
+    [InlineData("next number exit")]
+    [InlineData("next number is what I said")]
+    public async Task Different_things_in_one_breath_run_nothing(string words)
+    {
+        await StartAsync();
+        await _voice.SetAsync(true);
+        await _microphone.Say(words);
+        Assert.False(_host.Session!.HasProgress);
+        Assert.Null(_host.Asking);
+    }
+
+    [Fact]
+    public async Task Commands_that_arrive_together_pick_one_number_and_it_is_spoken()
+    {
+        await StartAsync();
+        await _voice.SetAsync(true);
+        var before = _announcer.Spoken.Count;
+        _store.Saving = new();
+        var heard = Enumerable.Range(0, 3).Select(_ => _microphone.Say("next number")).ToArray();
+        _store.Saving.SetResult();
+        await Task.WhenAll(heard);
+
+        Assert.Equal("1 of 90 picked", _host.Session!.Summary);
+        Assert.Equal(before + 1, _announcer.Spoken.Count);
+        _announcer.Finish();
+        await _microphone.Say("next number");
+        Assert.Equal("2 of 90 picked", _host.Session!.Summary);
+    }
+
+    [Fact]
+    public async Task Says_when_the_device_makes_no_sound()
+    {
+        await StartAsync();
+        Assert.False(_host.CantSpeak);
+        _announcer.IsSilent = true;
+        Assert.True(_host.CantSpeak);
+        await _host.SetMutedAsync(true);
+        Assert.False(_host.CantSpeak);
     }
 
     [Theory]
@@ -169,7 +223,7 @@ public class VoiceControlTests
         await _host.RunAsync("pick-next");
         _announcer.Finish();
         Assert.False(_host.IsReading);
-        Assert.StartsWith("The next number is", _announcer.Spoken[^1]);
+        Assert.StartsWith("Ok! The next number is", _announcer.Spoken[^1]);
         Assert.Equal(2, _announcer.Spoken.Count);
     }
 
@@ -261,6 +315,8 @@ public class VoiceControlTests
 
         public List<string> Spoken { get; } = [];
 
+        public bool IsSilent { get; set; }
+
         public Task SpeakAsync(string words)
         {
             // Newer words cut off older ones, as on a real device.
@@ -281,6 +337,9 @@ public class VoiceControlTests
     private sealed class NoStore : ISessionStore
     {
         public Task<string?> LoadAsync(string gameId) => Task.FromResult<string?>(null);
-        public Task SaveAsync(string gameId, string state) => Task.CompletedTask;
+        /// <summary>Set to make saving take a while, as it does in a browser.</summary>
+        public TaskCompletionSource? Saving { get; set; }
+
+        public Task SaveAsync(string gameId, string state) => Saving?.Task ?? Task.CompletedTask;
     }
 }

@@ -66,7 +66,7 @@ public class TambolaSessionTests
     {
         var session = new TambolaSession();
         var words = session.Run("pick-next");
-        Assert.Equal($"The next number is... number {session.Current}.", words);
+        Assert.Equal($"Ok! The next number is {session.Current}.", words);
     }
 
     [Fact]

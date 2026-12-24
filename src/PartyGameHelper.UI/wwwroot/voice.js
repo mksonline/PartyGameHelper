@@ -1,7 +1,7 @@
 // Speaks, and makes the cartoon sounds. Every sound is made up here from plain tones, so there are no recordings.
 // The phone and the TV both use it. Kept small and plain for old TV browsers.
 window.partyVoice = (function () {
-    var context, output, turn = 0, finish = null;
+    var context, output, turn = 0, finish = null, silent = false;
 
     // Each sound returns how long it lasts, in seconds. "p" is how high the character's voice is, with 1 in the middle.
     var SOUNDS = {
@@ -159,18 +159,23 @@ window.partyVoice = (function () {
 
     function utter(words, pitch, rate, mine, done) {
         if (mine !== turn) return;
-        if (!words || !('speechSynthesis' in window)) return done();
-        var speech = new SpeechSynthesisUtterance(words), ended = false;
+        if (!words) return done();
+        if (!('speechSynthesis' in window)) return done(false);
+        var speech = new SpeechSynthesisUtterance(words), started = false, ended = false;
         function end() {
             if (ended) return;
             ended = true;
-            done();
+            if (mine === turn) silent = !started;
+            done(started);
         }
+        speech.onstart = function () { started = true; silent = false; };
         speech.lang = 'en-IN';
         speech.pitch = pitch;
         speech.rate = rate;
         speech.onend = speech.onerror = end;
         setTimeout(end, 8000 + words.length * 250); // Some browsers never report the end.
+        // A muted tab or a voice that is stuck never starts. Waiting for its end would keep the microphone closed.
+        setTimeout(function () { if (!started) end(); }, silent ? 1500 : 4000);
         speechSynthesis.speak(speech);
     }
 
@@ -181,17 +186,17 @@ window.partyVoice = (function () {
         if ('speechSynthesis' in window) speechSynthesis.cancel();
         var waiting = finish;
         finish = null;
-        if (waiting) waiting();
+        if (waiting) waiting(null);
     }
 
     function begin(act) {
         hush();
         var mine = turn;
-        function done() {
+        function done(spoke) {
             if (mine !== turn) return;
             var waiting = finish;
             finish = null;
-            if (waiting) waiting();
+            if (waiting) waiting(spoke);
         }
         var promise = window.Promise && new Promise(function (resolve) { finish = resolve; });
         act(mine, done);
@@ -202,6 +207,7 @@ window.partyVoice = (function () {
         hush: hush,
         unlock: unlock,
 
+        // Resolves with true, with false when the browser made no sound, or with null when newer words cut these off.
         // The sound, then the short word in the character's voice, then the words themselves in the normal voice.
         speak: function (words, reaction) {
             return begin(function (mine, done) {
@@ -213,7 +219,7 @@ window.partyVoice = (function () {
 
         // Only the sound, for an app that speaks with the device's own voice.
         sound: function (reaction) {
-            return begin(function (mine, done) { setTimeout(done, play(reaction)); });
+            return begin(function (mine, done) { setTimeout(function () { done(true); }, play(reaction)); });
         }
     };
 })();

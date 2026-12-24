@@ -21,6 +21,7 @@ public static class MauiProgram
         builder.Services.AddSingleton(new HttpClient { BaseAddress = GameServer });
         builder.Services.AddSingleton<ISessionStore, DeviceSessionStore>();
         builder.Services.AddSingleton<IAnnouncer, DeviceAnnouncer>();
+        builder.Services.AddSingleton<IAppCloser, DeviceAppCloser>();
         builder.Services.AddSingleton<IVoiceInput, DeviceVoiceInput>();
         builder.Services.AddSingleton<GameHost>();
         builder.Services.AddSingleton<VoiceControl>();

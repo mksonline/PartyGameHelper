@@ -1,0 +1,13 @@
+@* What a game button shows: an icon, its words, or both. The style sheet decides by the shape of the screen. *@
+
+@if (Icon is not null)
+{
+    <svg class="key-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="@Icon" /></svg>
+}
+<span class="key-word">@Label</span>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    [Parameter] public string? Icon { get; set; }
+}

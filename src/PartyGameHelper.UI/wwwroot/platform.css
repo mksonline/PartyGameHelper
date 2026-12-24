@@ -156,9 +156,18 @@ ol { margin: 0; padding: 0; list-style: none; }
 
 /* Play */
 .play { flex: 1; min-height: 0; }
-/* Keeps its height when the main button goes at the end of a game, so the board stays put. */
-.play-keys { display: grid; grid-template-columns: 1fr 1fr; align-content: end; gap: 1rem .75rem; min-height: 9rem; padding-bottom: .75rem; }
-.play-keys .key-main { grid-column: 1 / -1; min-height: 4.25rem; font-size: 1.875rem; }
+/* The game's buttons, in one row on an upright phone. The main one is twice as wide. */
+.play-keys { display: flex; gap: .6rem; padding: 0 .25rem .75rem; }
+.play-keys .key { flex: 1; min-width: 0; min-height: 3.75rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; padding: .2em; order: 2; }
+.play-keys .key-main { flex: 2; order: 0; }
+.play-keys .hold { order: 1; }
+.key-icon { flex: none; width: 1.875rem; height: 1.875rem; }
+.key-main .key-icon { width: 2.375rem; height: 2.375rem; fill: currentColor; }
+.key-word { line-height: 1.1; }
+/* No room for words, but screen readers still say them. */
+@media (orientation: portrait) and (max-width: 34rem) {
+    .play-keys .key-icon + .key-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 
 /* Dialogs */
 .sheet-back { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 1rem; background: rgb(2 14 22 / .75); }
@@ -173,29 +182,10 @@ ol { margin: 0; padding: 0; list-style: none; }
 .sheet .address { font-size: 1.25rem; font-weight: 700; overflow-wrap: anywhere; }
 .sheet .problem { color: #a80038; font-weight: 700; }
 
-@media (orientation: landscape) and (max-height: 30rem) {
-    .bar { padding-top: .25rem; }
-    .play-keys { gap: .7rem .5rem; min-height: 6.9rem; padding-bottom: .5rem; }
-    .play-keys .key { min-height: 2.6rem; }
-    .play-keys .key-main { min-height: 3.1rem; font-size: 1.5rem; }
-}
-
 /* A notice with a button in it */
 .notice-act { display: flex; align-items: center; justify-content: space-between; }
 .notice-act button { min-height: 2.75rem; padding: 0 1.2rem; border: 0; border-radius: .5rem; background: var(--ground-deep); color: var(--paper); font: inherit; font-weight: 700; cursor: pointer; }
 
-/* Score Keeper */
-/* With a Winners button there are three buttons under the main one. They share its row, so the board keeps its height. */
-.play-keys:has(.hold) { grid-template-columns: 1fr 1.15fr 1fr; }
-.play-keys .hold { padding-inline: .3em; font-size: 1.0625rem; }
-@media (orientation: landscape) and (min-height: 30.01rem) {
-    .play-keys:has(.hold) { grid-template-columns: 1fr 1fr; min-height: 13rem; }
-    .play-keys .hold { grid-column: 1 / -1; order: 1; min-height: 3rem; font-size: 1.1875rem; }
-    .play-keys .key:not(.key-main):not(.hold) { order: 2; }
-}
-@media (orientation: landscape) and (max-height: 30rem) {
-    .play-keys:has(.hold) .key:not(.key-main) { padding: .2em; font-size: 1rem; }
-}
 /* A button that listens while it is held. The note sits over the game, so nothing moves under the finger. */
 .hold { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .hold-note { position: fixed; z-index: 11; top: calc(env(safe-area-inset-top) + 4rem); left: 50%; width: calc(100% - 2rem); max-width: 30rem; transform: translateX(-50%); padding: 1rem 1.25rem; border-radius: 1rem; background: var(--paper); color: var(--ground-deep); box-shadow: 0 .5rem 2rem rgb(0 0 0 / .5); text-align: center; pointer-events: none; }
@@ -208,6 +198,75 @@ ol { margin: 0; padding: 0; list-style: none; }
 .wins { max-height: 40vh; overflow: auto; margin: 1rem 0 0; padding: 0; list-style: none; }
 .wins li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .25rem 0; border-top: 1px solid rgb(0 0 0 / .15); font-size: 1.25rem; font-weight: 700; overflow-wrap: anywhere; }
 .wins button { flex: none; min-height: 2.75rem; padding: 0 .6rem; border: 0; background: none; color: inherit; font: inherit; font-size: 1rem; text-decoration: underline; cursor: pointer; }
+
+/* During a game the bar is a title and plain icons. */
+.is-playing .bar { gap: .25rem; }
+.is-playing .tool { min-width: 2.75rem; padding: 0; pointer-events: auto; }
+.is-playing .tool:not(.is-on) { background: none; }
+.is-playing .tool svg { width: 1.625rem; height: 1.625rem; }
+.is-playing .tool-tv { order: 1; }
+.is-playing .tool-tv span { display: none; }
+.is-playing .tool-close { order: 2; }
+@media (max-width: 24rem) { .is-playing .bar { gap: 0; } }
+
+/* Held sideways, a game gets the whole height: the bar floats over the board's side, as a title and plain icons. */
+@media (orientation: landscape) {
+    .shell.is-playing { --bar-height: 3rem; position: relative; }
+    .is-playing .bar {
+        position: absolute;
+        z-index: 1;
+        top: env(safe-area-inset-top);
+        left: env(safe-area-inset-left);
+        right: env(safe-area-inset-right);
+        height: var(--bar-height);
+        justify-content: flex-end;
+        gap: .25rem;
+        padding: 0 1rem;
+        pointer-events: none;
+    }
+    .is-playing .bar-name { position: absolute; left: 50%; transform: translateX(-50%); }
+
+    /* Takes the title's place for a moment, so the board doesn't move. */
+    .is-playing .notice {
+        position: absolute;
+        z-index: 2;
+        top: calc(env(safe-area-inset-top) + .25rem);
+        left: calc(env(safe-area-inset-left) + max(14.5rem, 26%));
+        right: calc(env(safe-area-inset-right) + 16rem);
+        min-height: 2.5rem;
+        margin: 0;
+        padding: .3rem .7rem;
+        display: flex;
+        align-items: center;
+        font-size: .8125rem;
+        line-height: 1.2;
+    }
+
+    .is-playing .notice-act button { min-height: 2.25rem; }
+
+    /* Four equal buttons, two by two: the main one and Winners, then Reset and Exit. */
+    .play-keys { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem .5rem; padding: 0 0 .4rem; }
+    .play-keys:not(:has(.hold)) .key-main { grid-column: 1 / -1; }
+    .play-keys .key { min-height: max(2.75rem, 13.5vh); gap: .1rem; padding: .15em; font-size: clamp(1rem, 1.5vw, 1.5rem); }
+    .play-keys .key .key-icon { width: 1.5rem; height: 1.5rem; }
+}
+@media (orientation: landscape) and (max-height: 22rem) {
+    .play-keys .key .key-icon { width: 1.25rem; height: 1.25rem; }
+}
+@media (orientation: landscape) and (min-height: 40rem) {
+    .play-keys .key { flex-direction: row; gap: .5rem; min-height: 9vh; }
+}
+/* No room to center the title across the whole screen without running into the icons. */
+@media (orientation: landscape) and (max-width: 48rem) {
+    .is-playing .bar-name { left: calc(env(safe-area-inset-left) + max(14.5rem, 26%)); transform: none; }
+    /* A notice may cover the sound and full screen icons here, but never the microphone that turns it off. */
+    .is-playing .tool-mic { order: 1; }
+    .is-playing .notice { right: calc(env(safe-area-inset-right) + 10rem); font-size: .75rem; line-height: 1.1; }
+}
+@media (orientation: landscape) and (max-width: 38rem) {
+    .is-playing .bar { gap: 0; padding: 0 .5rem; }
+    .is-playing .bar h1 { font-size: 1.125rem; }
+}
 
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }

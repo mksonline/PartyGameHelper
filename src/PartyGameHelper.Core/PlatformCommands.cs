@@ -12,11 +12,13 @@ public static class PlatformCommands
 
     public static readonly GameCommand Reset = new("reset", "Reset",
         ["reset", "reset {game}", "reset the game", "reset the board", "clear the board", "start over"],
-        Question: "Do you want to reset this game?");
+        Question: "Do you want to reset this game?",
+        Icon: "M4 4.5v5h5M4.6 9.5a8 8 0 11-.4 4.6");
 
     public static readonly GameCommand Exit = new("exit", "Exit",
         ["exit", "exit {game}", "exit the game", "close {game}", "quit", "quit {game}"],
-        Question: "Do you want to exit this game?");
+        Question: "Do you want to exit this game?",
+        Icon: "M13 3.5H5.5v17H13M10.5 12H21M17 8l4 4-4 4");
 
     /// <summary>Ends a long answer. Only available while one is being read.</summary>
     public static readonly GameCommand Stop = new("stop", "Stop",

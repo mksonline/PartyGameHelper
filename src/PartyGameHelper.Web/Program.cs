@@ -1,4 +1,5 @@
 using PartyGameHelper.Core;
+using PartyGameHelper.Games.ScoreBoard;
 using PartyGameHelper.Games.Tambola;
 using PartyGameHelper.UI;
 using PartyGameHelper.Web;
@@ -16,5 +17,6 @@ builder.Services.AddScoped<VoiceControl>();
 
 // Every game the platform offers. Add new games here and in PartyGameHelper.Server/Program.cs.
 builder.Services.AddSingleton<IGame, TambolaGame>();
+builder.Services.AddSingleton<IGame, ScoreBoardGame>();
 
 await builder.Build().RunAsync();

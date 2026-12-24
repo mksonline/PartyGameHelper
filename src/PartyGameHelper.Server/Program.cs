@@ -1,4 +1,5 @@
 using PartyGameHelper.Core;
+using PartyGameHelper.Games.ScoreBoard;
 using PartyGameHelper.Games.Tambola;
 using PartyGameHelper.Server.Tv;
 
@@ -10,6 +11,7 @@ builder.Services.AddSingleton<ScreenRegistry>();
 
 // Every game the platform offers. Add new games here and in PartyGameHelper.Web/Program.cs.
 builder.Services.AddSingleton<IGame, TambolaGame>();
+builder.Services.AddSingleton<IGame, ScoreBoardGame>();
 
 var app = builder.Build();
 app.MapStaticAssets();

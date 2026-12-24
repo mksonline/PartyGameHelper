@@ -22,17 +22,30 @@
         <p class="tv-code">@Code</p>
     </section>
     <nav id="home" aria-label="Start" hidden>
-        <h1>@Games.First().Name</h1>
+        @foreach (var game in Games)
+        {
+            <h1 data-game="@game.Id">@game.Name</h1>
+        }
         <button type="button" class="key key-main" data-command="@PlatformCommands.OpenLast.Id">@PlatformCommands.OpenLast.Label</button>
         <button type="button" class="key" data-command="@PlatformCommands.StartNew.Id">@PlatformCommands.StartNew.Label</button>
+        @if (Games.Count() > 1)
+        {
+            @foreach (var game in Games)
+            {
+                <button type="button" class="key" data-command="@PlatformCommands.Choose(game).Id" data-not-game="@game.Id">Go to @game.Name</button>
+            }
+        }
     </nav>
     @* Outside the board, so a remote stays on the same button when the board is drawn again. *@
     <nav id="keys" aria-label="Game buttons" hidden>
-        @foreach (var command in Games.First().Commands)
+        @foreach (var game in Games)
         {
-            <button type="button" class="key key-main" data-command="@command.Id">@command.Label</button>
+            @foreach (var command in game.Commands)
+            {
+                <button type="button" class="key @(command == game.Commands[0] ? "key-main" : "key-wide")" data-command="@command.Id" data-game="@game.Id">@command.Label</button>
+            }
         }
-        <button type="button" class="key key-wide" data-opens="winners">Winners</button>
+        <button id="winners-key" type="button" class="key key-wide" data-opens="winners">Winners</button>
         <button type="button" class="key" data-command="@PlatformCommands.Reset.Id">@PlatformCommands.Reset.Label</button>
         <button type="button" class="key" data-command="@PlatformCommands.Exit.Id">@PlatformCommands.Exit.Label</button>
     </nav>

@@ -9,11 +9,14 @@ using Microsoft.AspNetCore.Http.HttpResults;
 namespace PartyGameHelper.Server.Tv;
 
 /// <summary>What the TV page receives: a drawn board, words to speak, and what its buttons need.</summary>
+/// <param name="Game">Id of the game that is being played or chosen.</param>
 /// <param name="Html">The board, or empty when no session is open.</param>
 /// <param name="Commands">Ids of the commands that can run now.</param>
 /// <param name="Question">The question waiting for a yes or a no, or null.</param>
-/// <param name="Wins">Who won what, oldest first.</param>
-public sealed record TvEvent(string Html, string? Words, IReadOnlyList<string> Commands, string? Question, IReadOnlyList<string> Wins);
+/// <param name="Wins">Who won what, oldest first, or null when the game doesn't keep winners.</param>
+/// <param name="Playful">True to speak the words in a bouncier voice.</param>
+public sealed record TvEvent(string Game, string Html, string? Words, IReadOnlyList<string> Commands, string? Question,
+    IReadOnlyList<string>? Wins, bool Playful);
 
 /// <summary>
 /// The TV page and the calls around it. The server draws the board and streams it to the TV as
@@ -142,7 +145,8 @@ public static class TvEndpoints
     {
         var game = games.First(g => g.Id == update.GameId);
         var wins = update.State is null ? null : (game.Restore(update.State) as IScoreKeeper)?.Wins;
-        return new(await DrawAsync(renderer, game.BoardView, update), update.Announcement, update.Commands ?? [], update.Question, wins ?? []);
+        return new(game.Id, await DrawAsync(renderer, game.BoardView, update), update.Announcement,
+            update.Commands ?? [], update.Question, wins, update.Playful);
     }
 
     private static async Task<string> DrawAsync(HtmlRenderer renderer, Type board, ScreenUpdate update)

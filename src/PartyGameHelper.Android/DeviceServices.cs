@@ -25,11 +25,15 @@ public sealed class DeviceAnnouncer : IAnnouncer
 {
     private CancellationTokenSource? _current;
 
-    public async Task SpeakAsync(string words)
+    public Task SpeakAsync(string words) => SpeakAsync(words, pitch: 1);
+
+    public Task SpeakPlayfullyAsync(string words) => SpeakAsync(words, pitch: 1.5f);
+
+    private async Task SpeakAsync(string words, float pitch)
     {
         _current?.Cancel();
         var mine = _current = new CancellationTokenSource();
-        await TextToSpeech.Default.SpeakAsync(words, cancelToken: mine.Token);
+        await TextToSpeech.Default.SpeakAsync(words, new SpeechOptions { Pitch = pitch }, mine.Token);
     }
 
     public Task StopAsync()

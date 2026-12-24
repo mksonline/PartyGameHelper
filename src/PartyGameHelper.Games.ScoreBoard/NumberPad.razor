@@ -1,0 +1,90 @@
+@* Takes one score. Typing on a keyboard works too. *@
+
+<Sheet Title="@Title" OnClose="OnClose" OnKey="Key">
+    <div class="pad">
+        <output class="pad-shown" aria-live="polite">@(_typed.Length == 0 ? "–" : _typed.Replace('-', '−'))</output>
+        <div class="pad-keys" @onfocusin="() => _onKey = true" @onfocusout="() => _onKey = false">
+            @foreach (var digit in "123456789")
+            {
+                <button type="button" class="key" @onclick="() => Type(digit)">@digit</button>
+            }
+            <button type="button" class="key" aria-label="Plus or minus" @onclick="Flip">±</button>
+            <button type="button" class="key" @onclick="@(() => Type('0'))">0</button>
+            <button type="button" class="key" aria-label="Delete the last digit" @onclick="Erase">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5H21v14H8.5L2.5 12zM12 9.5l5 5M17 9.5l-5 5" /></svg>
+            </button>
+        </div>
+        <div class="pad-done" @onfocusin="() => _onKey = true" @onfocusout="() => _onKey = false">
+            @if (Next is not null)
+            {
+                <button type="button" class="key key-main" disabled="@(Value is null)" @onclick="SaveAndNext">Save, then @Next</button>
+            }
+            <button type="button" class="key @(Next is null ? "key-main" : "")" disabled="@(Value is null && Score is null)" @onclick="Save">Save</button>
+            <button type="button" class="key" @onclick="OnClose">Cancel</button>
+        </div>
+    </div>
+</Sheet>
+
+@code {
+    private string _typed = "";
+    private bool _fresh = true, _onKey;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>The score that is there now. The first digit replaces it.</summary>
+    [Parameter] public int? Score { get; set; }
+
+    /// <summary>Who still needs a score in this round, or null.</summary>
+    [Parameter] public string? Next { get; set; }
+
+    /// <summary>Null clears the score.</summary>
+    [Parameter] public EventCallback<int?> OnSave { get; set; }
+
+    [Parameter] public EventCallback<int?> OnSaveAndNext { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private int? Value => int.TryParse(_typed, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : null;
+
+    protected override void OnInitialized() => _typed = Score?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
+
+    private void Type(char digit)
+    {
+        // Minus first and digits after is fine too, so a lone minus stays.
+        var before = _fresh && _typed != "-" ? "" : _typed;
+        _fresh = false;
+        if (before.TrimStart('-').Length < 4)
+            _typed = before is "0" or "-0" ? before[..^1] + digit : before + digit;
+    }
+
+    private void Flip()
+    {
+        _typed = _typed.StartsWith('-') ? _typed[1..] : "-" + _typed;
+        _fresh = false;
+    }
+
+    private void Erase()
+    {
+        _typed = _typed.Length > 0 ? _typed[..^1] : "";
+        _fresh = false;
+    }
+
+    private Task Save() => OnSave.InvokeAsync(Value);
+
+    private Task SaveAndNext() => OnSaveAndNext.InvokeAsync(Value);
+
+    private Task Key(KeyboardEventArgs e)
+    {
+        if (e.Key is [>= '0' and <= '9' and var digit])
+            Type(digit);
+        else if (e.Key is "-")
+            Flip();
+        else if (e.Key is "Backspace")
+            Erase();
+        // On a button, Enter already presses that button.
+        else if (e.Key is "Enter" && !_onKey && Value is not null)
+            return Next is null ? Save() : SaveAndNext();
+
+        return Task.CompletedTask;
+    }
+}

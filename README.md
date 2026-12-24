@@ -1,6 +1,6 @@
 # PartyGameHelper
 
-A platform in .NET 10 and C# that hosts party games. Tambola is the first one.
+A platform in .NET 10 and C# that hosts party games. It has Tambola, and a Score Board for any game played in rounds.
 
 ## Run it
 
@@ -35,6 +35,7 @@ address put into `MauiProgram.cs`.
 | --- | --- |
 | `PartyGameHelper.Core` | The rules of the platform: `IGame`, `IGameSession`, commands, saving, speaking, second screens. No game and no user interface. |
 | `PartyGameHelper.Games.Tambola` | Tambola: how it picks numbers, and how its board looks. |
+| `PartyGameHelper.Games.ScoreBoard` | Score Board: players, rounds, totals, and the jokes it answers with. |
 | `PartyGameHelper.UI` | The screens around every game: home, buttons, dialogs, full screen, sound, voice. |
 | `PartyGameHelper.Web` | The app that runs in a phone's browser. |
 | `PartyGameHelper.Android` | The same app as an installable APK, with Android's own voice and always full screen. |
@@ -47,6 +48,7 @@ sound and the TV come from the platform, so a new game gets them without extra w
 
 1. Create a Razor class library that refers to `PartyGameHelper.Core`.
 2. Implement `IGame` and `IGameSession`, and draw the board in a Razor component that takes `State` and `Controls`.
+   A board that people tap to fill in also implements `IEditableBoard`.
 3. Register it beside `TambolaGame` in `Program.cs` of `PartyGameHelper.Web` and `PartyGameHelper.Server`, and in `MauiProgram.cs`.
 
 ## Where voice, Matter and casting plug in
@@ -72,6 +74,22 @@ every ten numbers, or at a tap. A game answers questions in `IGameSession.Answer
 - The phone's or browser's own speech service turns speech into words, and may send the sound over the internet to do it.
 - Browsers only open the microphone on an `https` address or on `localhost`, so voice does not work on a phone that
   opens the `http://192.168...` address above.
+
+## Score Board
+
+| Say | What happens |
+| --- | --- |
+| "Add player Manish", "Remove Prasun" | A player joins or leaves. "Add players Manish, Seema and Prasun" adds three. |
+| "Next round" | The next number follows by itself. Only the last round can be removed ("Remove last round"). |
+| "Prasun, round 1, 5" | Fills in or corrects that score. "Prasun scored 5" fills in the current round. |
+| "Undo" | Takes back the last change, up to 50 of them, until the app is closed. |
+| "What is Prasun's score", "Who is winning", "Who is losing", "Stats" | Answers in a bouncier voice, with a joke. |
+
+Everything also works by touch: a cell opens a number pad, and a name can be corrected or removed. A name that is heard
+a little differently still finds its player. The highest total leads. Reset clears the scores and keeps the players.
+There is room for 20 players and 60 rounds. The jokes are in `ScoreBoardJokes`.
+
+With several games, "Open Score Board" chooses one on the home screen, and so does a button on the TV.
 
 ## Winners
 

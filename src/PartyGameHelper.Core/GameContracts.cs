@@ -24,8 +24,11 @@ public interface IGame
 
     string Description { get; }
 
+    /// <summary>True to answer questions in a bouncier voice than the one that confirms actions.</summary>
+    bool AnswersPlayfully => false;
+
     /// <summary>
-    /// The game's own commands in button order. Their buttons always show, and are disabled
+    /// The game's own commands in button order, the main one first. Their buttons always show, and are disabled
     /// while <see cref="IGameSession.Commands"/> leaves them out.
     /// </summary>
     IReadOnlyList<GameCommand> Commands { get; }
@@ -33,7 +36,7 @@ public interface IGame
     /// <summary>
     /// Razor component that draws the game. It takes a string parameter "State" (what
     /// <see cref="IGameSession.Save"/> returned) and an optional RenderFragment "Controls".
-    /// The phone and the TV both use it.
+    /// The phone and the TV both use it. A board that is also used to fill things in implements <see cref="IEditableBoard"/>.
     /// </summary>
     Type BoardView { get; }
 
@@ -64,13 +67,38 @@ public interface IGameSession
     string? Run(string commandId);
 
     /// <summary>
+    /// Acts on a sentence that carries its own details, such as "Add player Manish", and returns the words to speak.
+    /// Returns null, having changed nothing, when the words aren't such a sentence.
+    /// </summary>
+    string? Hear(string words) => null;
+
+    /// <summary>Sentences for <see cref="Hear"/> and <see cref="Answer"/> to suggest to someone who has just turned on the microphone.</summary>
+    IReadOnlyList<string> Examples => [];
+
+    /// <summary>
     /// Answers a spoken question about the session, or returns null when the words aren't one.
     /// A long answer comes in parts, and the player can stop it between them.
     /// </summary>
     IReadOnlyList<string>? Answer(string question) => null;
 
+    /// <summary>The session to go on with after a reset, or null for a completely new one.</summary>
+    IGameSession? AfterReset() => null;
+
+    /// <summary>What a reset would take away, shown under its question. Null for the usual warning.</summary>
+    string? ResetWarning => null;
+
     /// <summary>The whole session as text. It is saved, and sent to the TV.</summary>
     string Save();
+}
+
+/// <summary>A <see cref="IGame.BoardView"/> that people also fill in, by tapping on it.</summary>
+public interface IEditableBoard
+{
+    /// <summary>
+    /// Changes the open session, saves it and speaks the words that the change returns. Null means that nothing changed.
+    /// Not given on the TV, where the board can only be looked at.
+    /// </summary>
+    Func<Func<IGameSession, string?>, Task>? Change { get; set; }
 }
 
 /// <summary>A session that also keeps who won what. The platform then shows the Winners button.</summary>

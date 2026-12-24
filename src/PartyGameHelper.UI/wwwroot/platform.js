@@ -3,13 +3,14 @@ window.partyGameHelper = {
     load: key => localStorage.getItem(key),
     save: (key, value) => localStorage.setItem(key, value),
 
-    speak(words) {
+    speak(words, playful) {
         return new Promise(done => {
             if (!('speechSynthesis' in window)) return done();
             speechSynthesis.cancel();
             const speech = new SpeechSynthesisUtterance(words);
             speech.lang = 'en-IN';
-            speech.rate = 0.9;
+            speech.rate = playful ? 0.95 : 0.9;
+            speech.pitch = playful ? 1.5 : 1;
             speech.onend = speech.onerror = () => done();
             setTimeout(done, 8000 + words.length * 250); // Some browsers never report the end.
             speechSynthesis.speak(speech);

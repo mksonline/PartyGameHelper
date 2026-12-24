@@ -24,7 +24,7 @@
             var update = JSON.parse(e.data);
             tell(''); // The phone has answered.
             show(update);
-            if (withSound && update.words) speak(update.words);
+            if (withSound && update.words) speak(update.words, update.playful);
         });
     }
 
@@ -34,20 +34,27 @@
         byId('waiting').hidden = true;
         byId('keys').hidden = !playing;
         byId('home').hidden = playing;
-        if (!playing) byId('winners').hidden = true;
+        each(document.querySelectorAll('[data-game]'), function (part) {
+            part.hidden = part.getAttribute('data-game') !== update.game;
+        });
+        each(document.querySelectorAll('[data-not-game]'), function (part) {
+            part.hidden = part.getAttribute('data-not-game') === update.game;
+        });
+        byId('winners-key').hidden = !update.wins;
+        if (!playing || !update.wins) byId('winners').hidden = true;
 
         var wasAsking = !byId('ask').hidden;
         if (update.question && !wasAsking) beforeAsking = document.activeElement;
         byId('ask-words').textContent = update.question || '';
         byId('ask').hidden = !update.question;
 
-        var wins = byId('wins'), scrolled = wins.scrollTop;
+        var wins = byId('wins'), scrolled = wins.scrollTop, won = update.wins || [];
         wins.innerHTML = '';
         // The newest first, because that is the one people look for.
-        each(update.wins.slice().reverse(), function (win) {
+        each(won.slice().reverse(), function (win) {
             wins.appendChild(document.createElement('li')).textContent = win;
         });
-        byId('no-wins').hidden = update.wins.length > 0;
+        byId('no-wins').hidden = won.length > 0;
         wins.scrollTop = scrolled;
         countHiddenWins();
 
@@ -138,10 +145,11 @@
         phoneTimer = setTimeout(function () { if (!serverLost) tell(''); }, 6000);
     }
 
-    function speak(words) {
+    function speak(words, playful) {
         var speech = new SpeechSynthesisUtterance(words);
         speech.lang = 'en-IN';
-        speech.rate = 0.9;
+        speech.rate = playful ? 0.95 : 0.9;
+        speech.pitch = playful ? 1.5 : 1;
         speechSynthesis.cancel();
         speechSynthesis.speak(speech);
     }

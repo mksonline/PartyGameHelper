@@ -143,7 +143,9 @@ public class VoiceControlTests
 
         _announcer.Finish();
         Assert.True(_microphone.Open);
-        await Task.Delay(400);
+        // The pause is longer than it should be on a busy computer.
+        for (var i = 0; i < 100 && _announcer.Spoken.Count < 2; i++)
+            await Task.Delay(50);
         Assert.Equal(2, _announcer.Spoken.Count);
 
         _announcer.Finish();

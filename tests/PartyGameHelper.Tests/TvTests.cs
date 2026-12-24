@@ -68,6 +68,14 @@ public class TvTests(WebApplicationFactory<Program> server) : IClassFixture<WebA
         Assert.Equal(["yes", "no"], shown.Commands);
         Assert.Equal("Do you want to reset this game?", shown.Question);
         Assert.Equal(["Seema completed first row"], shown.Wins);
+        Assert.Equal("tambola", shown.Game);
+
+        await Put(code, "1\nPrasun|5", "score-board");
+        var scores = await Next(tv);
+        Assert.Equal("score-board", scores.Game);
+        Assert.Null(scores.Wins);
+        Assert.Contains("Prasun leads", scores.Html);
+        Assert.DoesNotContain("<button", scores.Html);
     }
 
     [Fact]

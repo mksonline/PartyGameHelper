@@ -1,0 +1,188 @@
+@* Draws the board from the saved state alone, so the phone and the TV show the same thing. The phone can also fill it in. *@
+@implements IEditableBoard
+
+@{ var leaders = _session.Leaders; }
+
+<div class="score">
+    <section class="score-now" aria-live="polite">
+        <div class="score-moon @(leaders.Count == 0 ? "score-empty" : "")" @key="Headline(leaders)">
+            @if (leaders.Count > 0)
+            {
+                <span class="@Size(leaders[0].Total)">@Written(leaders[0].Total)</span>
+            }
+            else
+            {
+                <span>Ready</span>
+            }
+        </div>
+        <div class="score-side">
+            <p class="score-leader">@Headline(leaders)</p>
+            <p class="score-count">@_session.Summary</p>
+        </div>
+    </section>
+
+    <div class="score-wall" style="--players: @Math.Max(_session.Players.Count, 1)">
+        <div class="score-scroll" tabindex="@(Change is null ? null : "0")" role="region" aria-label="Scores">
+            <div class="score-table" role="table" aria-label="Score Board" style="--rounds: @_session.Rounds">
+                <div class="score-row" role="row">
+                    <div class="score-name score-head" role="columnheader">
+                        @if (Change is null)
+                        {
+                            <span>Player</span>
+                        }
+                        else
+                        {
+                            <button type="button" class="score-add" @onclick="() => _adding = true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                                Add player
+                            </button>
+                        }
+                    </div>
+                    @for (var i = 1; i <= _session.Rounds; i++)
+                    {
+                        var round = i;
+                        <div class="score-round score-head @(round == _session.Rounds ? "score-latest" : "")" role="columnheader" aria-label="Round @round" @key="round">
+                            @if (round == _session.Rounds && round > 1 && Change is not null)
+                            {
+                                <button type="button" class="score-drop" aria-label="Remove round @round" title="Remove round @round" @onclick="() => Do(s => s.RemoveLastRound())">
+                                    @round
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                                </button>
+                            }
+                            else
+                            {
+                                @round
+                            }
+                        </div>
+                    }
+                    <div class="score-total score-head" role="columnheader">Total</div>
+                </div>
+
+                @foreach (var player in _session.Players)
+                {
+                    var leads = leaders.Contains(player);
+                    <div class="score-row" role="row" @key="player.Name">
+                        <div class="score-name @(player.Name.Length > 9 ? "is-long" : "")" role="rowheader">
+                            @if (Change is null)
+                            {
+                                <span>@player.Name</span>
+                            }
+                            else
+                            {
+                                <button type="button" title="Change or remove @player.Name" @onclick="() => _changing = player.Name"><span>@player.Name</span></button>
+                            }
+                        </div>
+                        @for (var i = 1; i <= _session.Rounds; i++)
+                        {
+                            var round = i;
+                            var score = player.Scores[round - 1];
+                            <div class="score-cell" role="cell" @key="round">
+                                @if (Change is null)
+                                {
+                                    <span class="@Look(score)">@(score is { } shown ? Written(shown) : "")</span>
+                                }
+                                else
+                                {
+                                    <button type="button" class="@Look(score)" aria-label="@player.Name, round @round, @(score is { } said ? Written(said) : "no score")" @onclick="() => _filling = (player.Name, round)">
+                                        @if (score is { } number)
+                                        {
+                                            @Written(number)
+                                        }
+                                        else
+                                        {
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 19.5l1-4.5L16 4.5l3.5 3.5L9 18.5zM13.5 7l3.5 3.5" /></svg>
+                                        }
+                                    </button>
+                                }
+                            </div>
+                        }
+                        <div class="score-total" role="cell"><span class="@(leads ? "score-leads" : "") @Size(player.Total)">@Written(player.Total)</span></div>
+                    </div>
+                }
+            </div>
+            @if (_session.Players.Count == 0)
+            {
+                <p class="score-invite">@(Change is null ? "Add the players on the phone." : "Who is playing? Tap Add player, or turn on the microphone and say “Add player Manish”.")</p>
+            }
+        </div>
+    </div>
+
+    @if (Controls is not null)
+    {
+        <div class="score-controls">@Controls</div>
+    }
+
+    @if (_filling is { } cell && _session.Named(cell.Name) is { } filled && cell.Round <= _session.Rounds)
+    {
+        var next = NextWithout(filled, cell.Round);
+        <NumberPad @key="cell" Title="@($"{filled.Name}, round {cell.Round}")" Score="filled.Scores[cell.Round - 1]" Next="@next"
+                   OnSave="score => Save(cell, score, null)" OnSaveAndNext="score => Save(cell, score, next)" OnClose="() => _filling = null" />
+    }
+    else if (_changing is { } name && _session.Named(name) is not null)
+    {
+        <PlayerDialog Name="@name" OnRename="Rename" OnRemove="Remove" OnClose="() => _changing = null" />
+    }
+    else if (_adding)
+    {
+        <AddPlayersDialog Players="_session.Players" OnAdd="name => Do(s => s.AddPlayer(name))" OnClose="() => _adding = false" />
+    }
+</div>
+
+@code {
+    private ScoreBoardSession _session = new();
+    private (string Name, int Round)? _filling;
+    private string? _changing;
+    private bool _adding;
+
+    [Parameter, EditorRequired] public string State { get; set; } = "";
+
+    [Parameter] public RenderFragment? Controls { get; set; }
+
+    [Parameter] public Func<Func<IGameSession, string?>, Task>? Change { get; set; }
+
+    protected override void OnParametersSet() => _session = ScoreBoardSession.Restore(State) ?? new();
+
+    private Task Do(Func<ScoreBoardSession, string?> change) => Change!(session => change((ScoreBoardSession)session));
+
+    private Task Save((string Name, int Round) cell, int? score, string? next)
+    {
+        _filling = next is null ? null : (next, cell.Round);
+        return Do(s => s.SetScore(cell.Name, cell.Round, score));
+    }
+
+    private Task Rename(string newName)
+    {
+        var name = _changing!;
+        _changing = null;
+        return Do(s => s.RenamePlayer(name, newName));
+    }
+
+    private Task Remove()
+    {
+        var name = _changing!;
+        _changing = null;
+        return Do(s => s.RemovePlayer(name));
+    }
+
+    /// <summary>The next player down the board, starting again at the top, who has no score in the round.</summary>
+    private string? NextWithout(Player player, int round)
+    {
+        var at = _session.Players.ToList().IndexOf(player);
+        return _session.Players.Skip(at + 1).Concat(_session.Players.Take(at)).FirstOrDefault(p => p.Scores[round - 1] is null)?.Name;
+    }
+
+    private string Headline(IReadOnlyList<Player> leaders) => leaders.Count switch
+    {
+        0 => _session.Players.Count == 0 ? "Add the players" : "No scores yet",
+        1 => $"{leaders[0].Name} leads",
+        2 => $"{leaders[0].Name} and {leaders[1].Name} tie",
+        var many => $"{many} share the lead",
+    };
+
+    private static string Look(int? score) => score is { } number ? $"score-lit {Size(number)}" : "score-dark";
+
+    private static string Size(int number) => Written(number).Length switch { <= 2 => "", 3 => "score-long", _ => "score-longer" };
+
+    /// <summary>With a real minus sign, which is as wide as a digit.</summary>
+    private static string Written(int number) => number < 0 ? $"−{-number}" : $"{number}";
+}

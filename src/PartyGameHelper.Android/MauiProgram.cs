@@ -1,4 +1,5 @@
 using PartyGameHelper.Core;
+using PartyGameHelper.Games.ScoreBoard;
 using PartyGameHelper.Games.Tambola;
 using PartyGameHelper.UI;
 
@@ -28,6 +29,7 @@ public static class MauiProgram
 
         // Every game the platform offers. Add new games here too.
         builder.Services.AddSingleton<IGame, TambolaGame>();
+        builder.Services.AddSingleton<IGame, ScoreBoardGame>();
 
         return builder.Build();
     }

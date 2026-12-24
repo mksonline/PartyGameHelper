@@ -113,7 +113,9 @@
     <Sheet Title="@asking.Question" OnClose="() => Run(PlatformCommands.No)">
         @if ((Host.Session ?? Host.LastSession(Host.Game)) is { HasProgress: true } atStake)
         {
-            <p>@atStake.Summary. @(asking == PlatformCommands.Exit ? "You can open this session again later." : Loss(atStake))</p>
+            <p>@atStake.Summary. @(asking == PlatformCommands.Exit ? "You can open this session again later."
+                : asking == PlatformCommands.Reset && atStake.ResetWarning is { } warning ? warning
+                : Loss(atStake))</p>
         }
         @if (Voice.IsOn)
         {
@@ -170,9 +172,9 @@
     };
 
     // The first phrase of each command is the one to teach.
-    private string Suggestions => string.Join(" or ", Host.Commands
+    private string Suggestions => string.Join(" or ", (Host.Session?.Examples ?? [])
+        .Concat(Host.Commands.Select(c => c.Phrases[0].Replace("{game}", Host.Game.Name)))
         .Take(2)
-        .Select(c => c.Phrases[0].Replace("{game}", Host.Game.Name))
         .Select(p => $"“{char.ToUpperInvariant(p[0])}{p[1..]}”"));
 
     private static string Shorten(string words) => words.Length <= 40 ? words : words[..40].TrimEnd() + "…";
@@ -204,16 +206,18 @@
         ? "This clears them and the winners, and they can't be brought back."
         : "This clears them, and they can't be brought back.";
 
-    private Dictionary<string, object> BoardParameters(IGameSession session) => new()
+    private Dictionary<string, object> BoardParameters(IGameSession session)
     {
-        ["State"] = session.Save(),
-        ["Controls"] = Controls(session),
-    };
+        var parameters = new Dictionary<string, object> { ["State"] = session.Save(), ["Controls"] = Controls(session) };
+        if (Host.Game.BoardView.IsAssignableTo(typeof(IEditableBoard)))
+            parameters[nameof(IEditableBoard.Change)] = (Func<Func<IGameSession, string?>, Task>)Host.ChangeAsync;
+        return parameters;
+    }
 
     private RenderFragment Controls(IGameSession session) => @<div class="play-keys">
         @foreach (var command in Host.Game.Commands)
         {
-            <button type="button" class="key key-main @(_resting == command ? "is-down" : "")" disabled="@(_resting == command || !session.Commands.Contains(command))" title="@command.Label" @onclick="() => Run(command)"><KeyFace Label="@command.Label" Icon="@command.Icon" /></button>
+            <button type="button" class="key @(command == Host.Game.Commands[0] ? "key-main" : "") @(_resting == command ? "is-down" : "")" disabled="@(_resting == command || !session.Commands.Contains(command))" title="@command.Label" @onclick="() => Run(command)"><KeyFace Label="@command.Label" Icon="@command.Icon" /></button>
         }
         <button type="button" class="key" disabled="@(!session.HasProgress)" title="@PlatformCommands.Reset.Label" @onclick="() => Run(PlatformCommands.Reset)"><KeyFace Label="@PlatformCommands.Reset.Label" Icon="@PlatformCommands.Reset.Icon" /></button>
         @if (session is IScoreKeeper)

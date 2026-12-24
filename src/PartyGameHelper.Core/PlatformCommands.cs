@@ -10,6 +10,13 @@ public static class PlatformCommands
         ["start new session", "start a new session", "new session", "start new game", "start a new game", "new game", "start {game}"],
         Question: "Do you want to start a new session?", AskOnlyIfProgressIsLost: true);
 
+    /// <summary>Chooses a game on the home screen.</summary>
+    public static GameCommand Choose(IGame game) => new($"choose-{game.Id}", game.Name,
+        [.. Names(game).SelectMany(name => new[] { name, $"open {name}", $"play {name}", $"choose {name}", $"go to {name}" })]);
+
+    /// <summary>What a game may be called in speech.</summary>
+    public static IReadOnlyList<string> Names(IGame game) => [game.Name, .. game.NameMishearings];
+
     public static readonly GameCommand Reset = new("reset", "Reset",
         ["reset", "reset {game}", "reset the game", "reset the board", "clear the board", "start over"],
         Question: "Do you want to reset this game?",

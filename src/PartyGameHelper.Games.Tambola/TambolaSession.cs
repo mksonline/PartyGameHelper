@@ -46,6 +46,8 @@ public sealed class TambolaSession : IGameSession
         return Words(number);
     }
 
+    public IReadOnlyList<string>? Answer(string question) => TambolaAnswers.To(question, _picked);
+
     public string Save() => string.Join(',', _picked);
 
     public static TambolaSession? Restore(string state)
@@ -64,7 +66,5 @@ public sealed class TambolaSession : IGameSession
         return new(picked);
     }
 
-    /// <summary>Says the digits first, so that 15 and 50 are not mixed up across a noisy room.</summary>
-    public static string Words(int number) =>
-        number < 10 ? $"Only number {number}" : $"{number / 10} and {number % 10}. {number}";
+    public static string Words(int number) => $"The next number is... number {number}.";
 }

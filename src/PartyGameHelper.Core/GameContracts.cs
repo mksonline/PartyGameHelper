@@ -5,8 +5,10 @@ namespace PartyGameHelper.Core;
 /// so an action behaves the same however it was asked for.
 /// </summary>
 /// <param name="Phrases">What a person might say. "{game}" stands for the game's name.</param>
-/// <param name="ConfirmFirst">True when running it could throw away a game in progress.</param>
-public sealed record GameCommand(string Id, string Label, IReadOnlyList<string> Phrases, bool ConfirmFirst = false);
+/// <param name="Question">Asked on the screen and out loud before running it, or null to run it straight away.</param>
+/// <param name="AskOnlyIfProgressIsLost">True to skip the question when no game in progress would be lost.</param>
+public sealed record GameCommand(string Id, string Label, IReadOnlyList<string> Phrases,
+    string? Question = null, bool AskOnlyIfProgressIsLost = false);
 
 /// <summary>A game the platform can host. Adding a game means implementing this and registering it.</summary>
 public interface IGame
@@ -15,6 +17,9 @@ public interface IGame
     string Id { get; }
 
     string Name { get; }
+
+    /// <summary>What speech recognition tends to write when someone says <see cref="Name"/>.</summary>
+    IReadOnlyList<string> NameMishearings => [];
 
     string Description { get; }
 
@@ -50,6 +55,12 @@ public interface IGameSession
 
     /// <summary>Runs one of <see cref="Commands"/> and returns the words to speak, if any.</summary>
     string? Run(string commandId);
+
+    /// <summary>
+    /// Answers a spoken question about the session, or returns null when the words aren't one.
+    /// A long answer comes in parts, and the player can stop it between them.
+    /// </summary>
+    IReadOnlyList<string>? Answer(string question) => null;
 
     /// <summary>The whole session as text. It is saved, and sent to the TV.</summary>
     string Save();

@@ -60,10 +60,11 @@ public class TambolaSessionTests
     [InlineData("<b>1</b>")]
     public void Refuses_a_damaged_saved_session(string state) => Assert.Null(TambolaSession.Restore(state));
 
-    [Theory]
-    [InlineData(7, "Only number 7")]
-    [InlineData(15, "1 and 5. 15")]
-    [InlineData(50, "5 and 0. 50")]
-    public void Speaks_the_digits_then_the_number(int number, string words) =>
-        Assert.Equal(words, TambolaSession.Words(number));
+    [Fact]
+    public void Announces_the_number_it_picked()
+    {
+        var session = new TambolaSession();
+        var words = session.Run("pick-next");
+        Assert.Equal($"The next number is... number {session.Current}.", words);
+    }
 }

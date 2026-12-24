@@ -86,4 +86,4 @@ Any game gets the button when its session implements `IScoreKeeper`.
 Matter, starting the TV with Google Cast, and inviting players.
 The TV page has been tried in desktop Chrome only, not on a real TV.
 
-The Baloo 2 typeface is used under the SIL Open Font License, included beside the font file.
+The Laila typeface is used under the SIL Open Font License, included beside the font files.

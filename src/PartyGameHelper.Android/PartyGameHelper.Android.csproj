@@ -23,8 +23,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <MauiIcon Include="Resources/AppIcon/icon.png" Color="#4B1180" BaseSize="512,512" />
-    <MauiSplashScreen Include="Resources/Splash/splash.png" Color="#4B1180" BaseSize="160,160" />
+    <MauiIcon Include="Resources/AppIcon/icon.png" Color="#0B3447" BaseSize="512,512" />
+    <MauiSplashScreen Include="Resources/Splash/splash.png" Color="#0B3447" BaseSize="160,160" />
   </ItemGroup>
 
   <ItemGroup>

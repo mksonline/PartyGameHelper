@@ -91,6 +91,8 @@ ol { margin: 0; padding: 0; list-style: none; }
 }
 
 .key:disabled:not(.is-down) { opacity: .5; cursor: default; }
+/* Buttons beside the board always show, so one that can't be pressed goes quiet instead of fading. */
+.play-keys .key:disabled:not(.is-down) { opacity: 1; background: #1b4a58; color: #9fc3c8; box-shadow: inset 0 2px 0 #2f6573; }
 
 :focus-visible { outline: 3px solid var(--paper); outline-offset: 3px; }
 

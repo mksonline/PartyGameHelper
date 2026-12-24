@@ -1,0 +1,259 @@
+/* The palace at night again. Each cell is a window: dark until it has a score, then lit.
+   The moon and the red-framed total belong to whoever leads. */
+.score {
+    --moon-size: min(27vw, 13.5vh);
+    height: 100%;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    gap: .75rem;
+    padding: .75rem .25rem;
+}
+
+.score-wall button { font: inherit; color: inherit; }
+
+.score-now { position: relative; display: flex; align-items: center; justify-content: center; gap: 1.25rem; }
+
+.score-moon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: var(--moon-size);
+    height: var(--moon-size);
+    padding-top: .1em;
+    border-radius: 50%;
+    background: var(--moon);
+    color: var(--moon-ink);
+    box-shadow: 0 0 0 .05em rgb(248 231 184 / .12), 0 0 0 .13em rgb(248 231 184 / .07);
+    font-size: calc(var(--moon-size) * .6);
+    font-weight: 700;
+    line-height: 1;
+    animation: score-rise .45s cubic-bezier(.2, .8, .3, 1.15);
+}
+.score-moon .score-long { font-size: .72em; }
+.score-moon .score-longer { font-size: .55em; }
+.score-empty { padding: 0; animation: none; }
+.score-empty span { font-size: .4em; }
+
+.score-side { min-width: 0; }
+
+/* The moon and the words beside it are one big button that asks who is winning. */
+.score-ask { position: absolute; inset: 0; border: 0; border-radius: 1rem; background: none; cursor: pointer; }
+.score-leader { font-size: 1.625rem; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+.score-count { margin-top: .3rem; font-size: 1.125rem; }
+
+/* The wall. Rows and columns take their size from it, so whole rounds always fit between the names and the totals. */
+.score-wall {
+    grid-area: 2 / 1;
+    --fit: 4;
+    --name: 32cqw;
+    --total: 18cqw;
+    --row-least: 2.9rem;
+    --row-most: 4.4rem;
+    --head: 2.75rem;
+    container-type: size;
+    display: flex;
+    flex-direction: column;
+}
+
+.score-wall::before {
+    content: "";
+    flex: none;
+    height: min(6cqw, 4.5cqh);
+    margin: 0 3%;
+    background:
+        radial-gradient(ellipse 50% 100% at 50% 100%, #3b8391 98%, transparent) 0 100% / 6% 72%,
+        radial-gradient(ellipse 50% 100% at 50% 100%, #3b8391 98%, transparent) 50% 100% / 8% 100%,
+        radial-gradient(ellipse 50% 100% at 50% 100%, #3b8391 98%, transparent) 100% 100% / 6% 72%;
+    background-repeat: no-repeat;
+}
+
+/* Written right to left, it opens at its right end, where the newest round is, and stays there as rounds are added. */
+.score-scroll {
+    direction: rtl;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    background: var(--wall);
+    box-shadow: inset 0 .4rem 0 var(--wall-light);
+    padding: .4rem 0 .3rem;
+}
+.score-scroll > * { direction: ltr; }
+
+.score-table {
+    --column: calc((100cqw - var(--name) - var(--total)) / var(--fit));
+    --row: clamp(var(--row-least), (95cqh - var(--head) - 1.2rem) / var(--players), var(--row-most));
+    --digits: min(calc(var(--row) * .66), calc(var(--column) * .56));
+    width: max(100%, calc(var(--name) + var(--total) + var(--rounds) * var(--column)));
+    display: grid;
+    grid-template-columns: minmax(var(--name), 1fr) repeat(var(--rounds), var(--column)) var(--total);
+    grid-template-rows: var(--head);
+    grid-auto-rows: var(--row);
+}
+
+.score-row { display: contents; }
+
+.score-row > * { min-width: 0; display: flex; padding: .17rem; background: var(--wall); }
+.score-row > * > * { flex: 1; min-width: 0; }
+
+.score-name { position: sticky; left: 0; z-index: 2; }
+.score-total { position: sticky; right: 0; z-index: 2; }
+.score-head { position: sticky; top: -.4rem; z-index: 1; align-items: center; justify-content: center; font-size: 1.1875rem; font-weight: 700; line-height: 1; box-shadow: inset 0 .4rem 0 var(--wall-light); padding-top: .6rem; }
+.score-name.score-head, .score-total.score-head { z-index: 3; }
+.score-head > span { padding-left: .6rem; }
+.score-latest { color: var(--lamp); }
+
+.score-wall .score-name button, .score-name:not(.score-head) > span {
+    display: flex;
+    align-items: center;
+    border: 0;
+    border-radius: .5rem;
+    background: var(--wall-deep);
+    gap: .25em;
+    padding: 0 .1em 0 .25em;
+    font-size: min(calc(var(--row) * .46), calc(var(--name) * .148));
+    font-weight: 700;
+    line-height: 1.05;
+    text-align: left;
+}
+.score-name button { cursor: pointer; }
+.score-name button, .score-name:not(.score-head) > span { overflow: hidden; }
+.score-name b { min-width: 0; font-weight: inherit; overflow-wrap: anywhere; }
+.score-wall .score-name.is-long:not(.score-head) > * { font-size: min(calc(var(--row) * .3), calc(var(--name) * .1)); }
+.score-wall .score-name .score-add { align-self: stretch; gap: .3rem; padding: .1rem .4rem 0; background: var(--ground-deep); font-size: min(.9375rem, calc(var(--name) * .118)); white-space: nowrap; }
+.score-add svg { flex: none; width: 1.1rem; height: 1.1rem; margin-top: -.15rem; color: var(--lamp); }
+
+.score-drop { align-self: stretch; display: flex; align-items: center; justify-content: center; gap: .25rem; padding: 0; border: 0; background: none; cursor: pointer; }
+.score-drop svg { width: .8rem; height: .8rem; margin-top: -.2rem; opacity: .8; }
+
+.score-lit, .score-dark, .score-total:not(.score-head) > span {
+    display: grid;
+    place-items: center;
+    padding: .06em 0 0;
+    border: 0;
+    border-radius: 38% 38% .12em .12em / 30% 30% .12em .12em;
+    font-size: var(--digits);
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+}
+.score .score-lit { background: linear-gradient(#ffe08a, var(--lamp) 70%); color: var(--lamp-ink); font-size: var(--digits); font-weight: 700; line-height: 1; box-shadow: inset 0 0 0 .04em #fff0bd, 0 .06em 0 var(--lamp-deep); }
+.score .score-dark { background: var(--hole); color: var(--quiet); box-shadow: inset 0 .12em .08em #04141d, 0 .04em 0 #67afb9; }
+.score-wall .score-dark { font-size: var(--digits); }
+/* Still to be filled in: a quiet 0, with a pencil in the corner where it can be tapped. */
+.score-dark { position: relative; }
+.score-dark svg { position: absolute; right: 7%; bottom: 9%; width: clamp(.7rem, 26%, 1.1rem); height: auto; opacity: .8; }
+button.score-lit, button.score-dark { cursor: pointer; }
+
+.score-total:not(.score-head) > span { background: var(--paper); color: var(--ground-deep); border-radius: .16em; box-shadow: 0 .06em 0 #b9ac86; }
+.score-total:not(.score-head) > .score-leads { color: var(--moon-ink); box-shadow: inset 0 0 0 .09em #e8402f, 0 .07em 0 var(--red-deep); }
+
+.score .score-lit.score-long, .score-total:not(.score-head) > .score-long { font-size: calc(var(--digits) * .8); }
+.score .score-lit.score-longer, .score-total:not(.score-head) > .score-longer { font-size: calc(var(--digits) * .58); }
+
+.score-invite { padding: 1.5rem 1rem 1.75rem; font-size: 1.25rem; text-align: center; }
+
+@keyframes score-rise {
+    from { transform: translateY(12%) scale(.8); }
+}
+
+/* Held sideways: the leader and the buttons stand at the left, and the board gets the rest, as in Tambola. */
+@media (orientation: landscape) {
+    .score {
+        --moon-size: min(17vw, 34vh);
+        grid-template: minmax(0, 1fr) auto / var(--side, minmax(12.5rem, 24%)) minmax(0, 1fr);
+        gap: .5rem 1.5%;
+        padding: .5rem 1rem;
+    }
+    .score-now { flex-direction: column; justify-content: space-evenly; gap: .2rem; text-align: center; }
+    .score-side { max-width: 100%; }
+    .score-leader { font-size: clamp(1.125rem, 2.3vw, 2.25rem); }
+    .score-count { margin-top: .1rem; font-size: max(.9375rem, min(1.75vw, 3.1vh)); }
+    .score-wall { grid-area: 1 / 2 / 3 / 3; margin-top: var(--bar-height, 0); --fit: 6; --name: 23cqw; --total: 14cqw; --row-least: 2.35rem; --row-most: max(4.4rem, 12cqh); --head: 2.4rem; }
+}
+@media (orientation: landscape) and (min-width: 60rem) { .score-wall { --fit: 8; --name: 21cqw; --total: 11cqw; } }
+@media (orientation: portrait) and (min-width: 40rem) { .score-wall { --fit: 7; --name: 24cqw; --total: 13cqw; } }
+
+/* On a TV everybody has to fit, because nothing there can scroll. */
+.tv .score { --side: minmax(15rem, 21%); --moon-size: min(16vw, 27vh); gap: .75rem 2%; padding: 0; }
+.tv .score-now { justify-content: center; gap: 3vh; padding: 6vh 0 31vh; }
+.tv .score-leader { font-size: min(2.6vw, 4.6vh); }
+.tv .score-count { font-size: min(1.75vw, 3.1vh); }
+.tv .score-wall { --head: 7cqh; --row-least: 0px; --row-most: 13cqh; }
+.tv .score-scroll { overflow: hidden; }
+.tv .score-head { font-size: 3.6cqh; }
+.tv .score-invite { padding: 12vh 1rem; font-size: 5vh; }
+
+/* The number pad */
+.pad { display: grid; gap: .8rem; margin-top: .8rem; }
+.pad-shown { display: block; padding: .15em .4em 0; border-radius: .6rem; background: var(--ground-deep); color: var(--lamp); font-size: 2.75rem; font-weight: 700; line-height: 1.2; text-align: center; }
+.pad-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem .6rem; }
+.pad-keys .key { min-height: 3.25rem; font-size: 1.75rem; }
+.pad-keys svg { display: block; width: 1.75rem; height: 1.75rem; margin: -.2rem auto 0; }
+.pad-done { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem .6rem; margin-top: .3rem; padding-bottom: .4rem; }
+@media (orientation: landscape) and (max-height: 40rem) {
+    .sheet:has(.pad) { max-width: 38rem; padding: 1rem 1.25rem; }
+    .pad { grid-template: auto 1fr / 1fr 1.15fr; gap: .8rem 1.25rem; margin-top: .5rem; }
+    .pad-keys { grid-area: 1 / 2 / 3 / 3; }
+    .pad-keys .key { min-height: 2.9rem; }
+    .pad-done { align-content: end; }
+    .pad-done .key { padding-inline: .4em; }
+}
+
+/* Browsers from before late 2022 can't measure the wall, so size it from the screen. */
+@supports not (container-type: size) {
+    .score-wall { --name: 31vw; --total: 18vw; }
+    .score-wall::before { height: 2vh; }
+    .score-table { --column: calc((98vw - var(--name) - var(--total)) / var(--fit)); --row: 3.2rem; }
+    @media (orientation: landscape) {
+        .score-wall { --name: 17vw; --total: 9vw; }
+        .score-table { --column: calc((72vw - var(--name) - var(--total)) / var(--fit)); }
+    }
+    .tv .score-wall { --head: 7vh; }
+    .tv .score-table { --row: calc(82vh / max(var(--players), 7)); }
+    .tv .score-head { font-size: 3.6vh; }
+}
+
+/* The faces hold still here, so that nothing distracts from the scores. */
+.score-name .face { width: min(calc(var(--row) * .82), calc(var(--name) * .27)); height: auto; }
+
+/* Who is winning and who is losing, over the board while the answer is spoken. */
+.podium {
+    grid-area: 2 / 1;
+    z-index: 5;
+    container-type: size;
+    display: grid;
+    grid-template: 1fr 1fr / 1fr;
+    overflow: hidden;
+    border-radius: 1rem;
+    cursor: pointer;
+    animation: podium-in .35s ease-out;
+}
+.podium-side {
+    --size: min(40cqw, 44cqh);
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: var(--size) minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    column-gap: 4cqw;
+    padding: 0 4cqw;
+}
+.podium-side .face { grid-row: 1 / 4; width: 100%; }
+.podium-top { background: linear-gradient(#ffd873, var(--lamp)); color: var(--lamp-ink); }
+.podium-bottom { background: linear-gradient(#174c63, #0a2938); color: var(--paper); }
+.podium-name { align-self: end; font-size: min(8.5cqw, 8cqh); font-weight: 700; line-height: 1; overflow-wrap: anywhere; }
+.podium-points { font-size: min(5.5cqw, 5cqh); font-weight: 700; }
+.podium-says { align-self: start; font-size: min(4.8cqw, 4.4cqh); line-height: 1.2; }
+
+@media (orientation: landscape) {
+    .podium { grid-area: 1 / 2 / 3 / 3; margin-top: var(--bar-height, 0); grid-template: 1fr / 1fr 1fr; }
+    .podium-side { --size: min(40cqw, 56cqh); grid-template-columns: minmax(0, 1fr); justify-items: center; row-gap: 1cqh; padding: 0 2cqw; text-align: center; }
+    .podium-side .face { grid-row: auto; width: var(--size); }
+    .podium-name { font-size: min(5cqw, 10cqh); }
+    .podium-points { font-size: min(3.2cqw, 6cqh); }
+    .podium-says { min-height: 2.4em; font-size: min(2.8cqw, 5.5cqh); }
+}
+
+@keyframes podium-in { from { transform: scale(.7); opacity: 0; } }

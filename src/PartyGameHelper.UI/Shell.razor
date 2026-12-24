@@ -4,6 +4,7 @@
 @inject VoiceControl Voice
 @inject IJSRuntime Js
 @inject IEnumerable<IAppCloser> Closers
+@inject IEnumerable<PageSounds> Sounds
 
 @foreach (var game in Host.Games)
 {
@@ -77,7 +78,7 @@
     @if (Host.Session is { } session)
     {
         <main class="play">
-            <DynamicComponent Type="Host.Game.BoardView" Parameters="BoardParameters(session)" />
+            <DynamicComponent Type="Host.Game.BoardView" Parameters="BoardParameters(session)!" />
         </main>
     }
     else if (_ready)
@@ -113,7 +114,9 @@
     <Sheet Title="@asking.Question" OnClose="() => Run(PlatformCommands.No)">
         @if ((Host.Session ?? Host.LastSession(Host.Game)) is { HasProgress: true } atStake)
         {
-            <p>@atStake.Summary. @(asking == PlatformCommands.Exit ? "You can open this session again later." : Loss(atStake))</p>
+            <p>@atStake.Summary. @(asking == PlatformCommands.Exit ? "You can open this session again later."
+                : asking == PlatformCommands.Reset && atStake.ResetWarning is { } warning ? warning
+                : Loss(atStake))</p>
         }
         @if (Voice.IsOn)
         {
@@ -136,6 +139,11 @@
     <div class="hold-note" role="status"><strong>@_scoreNote</strong></div>
 }
 
+@if (Host is { Reaction: { } reaction, Scene: null })
+{
+    <Burst Reaction="reaction" @key="BurstKey(reaction)" />
+}
+
 @if (_tvOpen)
 {
     <TvDialog OnClose="() => _tvOpen = false" />
@@ -151,6 +159,8 @@
 
     private DotNetObjectReference<Shell>? _self;
     private GameCommand? _resting;
+    private Reaction? _burst;
+    private object _burstKey = new();
     private string? _scoreNote;
     private bool _ready, _awake, _tvOpen, _scoreOpen, _canFullScreen, _fullScreen;
 
@@ -170,9 +180,9 @@
     };
 
     // The first phrase of each command is the one to teach.
-    private string Suggestions => string.Join(" or ", Host.Commands
+    private string Suggestions => string.Join(" or ", (Host.Session?.Examples ?? [])
+        .Concat(Host.Commands.Select(c => c.Phrases[0].Replace("{game}", Host.Game.Name)))
         .Take(2)
-        .Select(c => c.Phrases[0].Replace("{game}", Host.Game.Name))
         .Select(p => $"“{char.ToUpperInvariant(p[0])}{p[1..]}”"));
 
     private static string Shorten(string words) => words.Length <= 40 ? words : words[..40].TrimEnd() + "…";
@@ -182,6 +192,8 @@
         Host.Changed += Refresh;
         Voice.Changed += Refresh;
         Voice.Heard += OnHeard;
+        foreach (var sounds in Sounds)
+            sounds.Page = Js;
         await Host.InitializeAsync();
         _ready = true;
         _canFullScreen = await Js.InvokeAsync<bool>("partyGameHelper.canFullScreen");
@@ -204,16 +216,33 @@
         ? "This clears them and the winners, and they can't be brought back."
         : "This clears them, and they can't be brought back.";
 
-    private Dictionary<string, object> BoardParameters(IGameSession session) => new()
+    private Dictionary<string, object?> BoardParameters(IGameSession session)
     {
-        ["State"] = session.Save(),
-        ["Controls"] = Controls(session),
-    };
+        var parameters = new Dictionary<string, object?> { ["State"] = session.Save(), ["Controls"] = Controls(session) };
+        if (Host.Game.BoardView.IsAssignableTo(typeof(IEditableBoard)))
+        {
+            parameters[nameof(IEditableBoard.Change)] = (Func<Func<IGameSession, string?>, Task>)Host.ChangeAsync;
+            parameters[nameof(IEditableBoard.Ask)] = (Func<string, Task>)Host.HearAsync;
+        }
+
+        // Null too, because a component keeps the value of a parameter that is left out.
+        if (Host.Game.BoardView.IsAssignableTo(typeof(ISceneBoard)))
+            parameters[nameof(ISceneBoard.Scene)] = Host.Scene;
+        return parameters;
+    }
+
+    /// <summary>Equal reactions are still two reactions, and each one plays from the start.</summary>
+    private object BurstKey(Reaction reaction)
+    {
+        if (!ReferenceEquals(reaction, _burst))
+            (_burst, _burstKey) = (reaction, new());
+        return _burstKey;
+    }
 
     private RenderFragment Controls(IGameSession session) => @<div class="play-keys">
         @foreach (var command in Host.Game.Commands)
         {
-            <button type="button" class="key key-main @(_resting == command ? "is-down" : "")" disabled="@(_resting == command || !session.Commands.Contains(command))" title="@command.Label" @onclick="() => Run(command)"><KeyFace Label="@command.Label" Icon="@command.Icon" /></button>
+            <button type="button" class="key @(command == Host.Game.Commands[0] ? "key-main" : "") @(_resting == command ? "is-down" : "")" disabled="@(_resting == command || !session.Commands.Contains(command))" title="@command.Label" @onclick="() => Run(command)"><KeyFace Label="@command.Label" Icon="@command.Icon" /></button>
         }
         <button type="button" class="key" disabled="@(!session.HasProgress)" title="@PlatformCommands.Reset.Label" @onclick="() => Run(PlatformCommands.Reset)"><KeyFace Label="@PlatformCommands.Reset.Label" Icon="@PlatformCommands.Reset.Icon" /></button>
         @if (session is IScoreKeeper)

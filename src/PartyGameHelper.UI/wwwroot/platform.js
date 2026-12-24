@@ -3,23 +3,6 @@ window.partyGameHelper = {
     load: key => localStorage.getItem(key),
     save: (key, value) => localStorage.setItem(key, value),
 
-    speak(words) {
-        return new Promise(done => {
-            if (!('speechSynthesis' in window)) return done();
-            speechSynthesis.cancel();
-            const speech = new SpeechSynthesisUtterance(words);
-            speech.lang = 'en-IN';
-            speech.rate = 0.9;
-            speech.onend = speech.onerror = () => done();
-            setTimeout(done, 8000 + words.length * 250); // Some browsers never report the end.
-            speechSynthesis.speak(speech);
-        });
-    },
-
-    hush() {
-        if ('speechSynthesis' in window) speechSynthesis.cancel();
-    },
-
     // Speech recognition ends by itself after each pause, so it is started again until told to stop.
     listen(page) {
         this.stopListening();

@@ -25,8 +25,10 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
     private readonly Dictionary<string, IGameSession> _lastSessions = [];
     private CancellationTokenSource? _reading;
+    private CancellationTokenSource? _showing;
     private CancellationTokenSource? _utterance;
     private CancellationTokenSource? _screenListening;
+    private readonly CartoonCast _cast = new();
     private int _speaking;
 
     public IReadOnlyList<IGame> Games { get; } = games.ToList();
@@ -48,6 +50,15 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
 
     /// <summary>True while a long answer is being read out, including the pauses in it.</summary>
     public bool IsReading => _reading is not null;
+
+    /// <summary>The picture that goes with the answer being spoken, or null.</summary>
+    public string? Scene { get; private set; }
+
+    /// <summary>The cartoon reaction to what happened last, or null. A new one is a new object, even when it looks the same.</summary>
+    public Reaction? Reaction { get; private set; }
+
+    /// <summary>How long a picture stays at least, for a short answer or with the sound off.</summary>
+    public TimeSpan LeastSceneTime { get; init; } = TimeSpan.FromSeconds(8);
 
     /// <summary>
     /// Awaited between the parts of a long answer. Voice listening uses it to give the person time to say "stop".
@@ -86,8 +97,12 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     /// <summary>Chooses a game on the home screen. Ignored while a session is open.</summary>
     public void Select(IGame game)
     {
-        if (Session is null)
-            Game = game;
+        if (Session is not null || game == Game)
+            return;
+
+        // A question about one game must not be answered for another.
+        Asking = null;
+        Game = game;
     }
 
     /// <summary>Every command that can run right now.</summary>
@@ -96,7 +111,7 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         get
         {
             var commands = new List<GameCommand>();
-            if (IsReading)
+            if (IsReading || Scene is not null)
                 commands.Add(PlatformCommands.Stop);
             if (Asking is not null)
                 commands.AddRange([PlatformCommands.Yes, PlatformCommands.No]);
@@ -115,6 +130,8 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
             }
 
             commands.Add(PlatformCommands.StartNew);
+            if (Session is null && Games.Count > 1)
+                commands.AddRange(Games.Select(PlatformCommands.Choose));
             return commands;
         }
     }
@@ -122,14 +139,25 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     /// <summary>Runs the command, or answers the question, in the words. In-app listening calls this.</summary>
     public async Task<CommandOutcome> HearAsync(string words)
     {
-        if (PhraseMatcher.Match(words, [Game.Name, .. Game.NameMishearings], Commands) is { } command)
+        if (PhraseMatcher.Match(words, PlatformCommands.Names(Game), Commands) is { } command)
             return await RunAsync(command.Id);
+
+        // On the home screen, "start Tambola" also works while another game is chosen.
+        if (Session is null && Games.FirstOrDefault(g => PhraseMatcher.Match(words, PlatformCommands.Names(g), [PlatformCommands.OpenLast, PlatformCommands.StartNew]) is not null) is { } named)
+        {
+            Select(named);
+            if (PhraseMatcher.Match(words, PlatformCommands.Names(named), Commands) is { } start)
+                return await RunAsync(start.Id);
+        }
+
+        if (Session is not null && await ChangeAsync(session => session.Hear(words)) is not null)
+            return new(CommandResult.Done);
 
         if (Session?.Answer(words) is not { Count: > 0 } answer)
             return new(CommandResult.NotAvailable);
 
         // Not awaited, because a long answer takes minutes.
-        _ = ReadAsync(answer);
+        _ = ReadAsync(answer, Session.SceneFor(words), Session.TakeMoment());
         return new(CommandResult.Answered);
     }
 
@@ -141,6 +169,7 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     {
         CommandOutcome outcome;
         string? announcement;
+        Moment? moment = null;
 
         await _oneAtATime.WaitAsync();
         try
@@ -174,7 +203,7 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
             else
             {
                 command = command == PlatformCommands.Yes ? asked! : command;
-                announcement = Carry(command);
+                (announcement, moment) = Carry(command);
                 outcome = new(CommandResult.Done, command);
                 if (Session is not null)
                     await SaveAsync(Session);
@@ -186,27 +215,34 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         }
 
         Changed?.Invoke();
-        await PresentAsync(announcement);
+        await PresentAsync(announcement, moment);
         return outcome;
     }
 
     /// <summary>Saves who won what, from spoken or typed words. Returns the reply, or null when no game keeps score.</summary>
-    public Task<string?> RecordWinAsync(IReadOnlyList<string> guesses) => KeepScoreAsync(score => score.RecordWin(guesses));
+    public Task<string?> RecordWinAsync(IReadOnlyList<string> guesses) =>
+        ChangeAsync(session => (session as IScoreKeeper)?.RecordWin(guesses));
 
-    public Task<string?> RemoveWinAsync(string win) => KeepScoreAsync(score => score.RemoveWin(win));
+    public Task<string?> RemoveWinAsync(string win) => ChangeAsync(session => (session as IScoreKeeper)?.RemoveWin(win));
 
-    private async Task<string?> KeepScoreAsync(Func<IScoreKeeper, string?> change)
+    /// <summary>
+    /// Changes the open session in a way that no command covers, such as filling in a score, then saves and
+    /// speaks like a command does.
+    /// </summary>
+    /// <param name="change">Returns the words to speak, or null when it changed nothing.</param>
+    public async Task<string?> ChangeAsync(Func<IGameSession, string?> change)
     {
         string? announcement;
+        Moment? moment;
         await _oneAtATime.WaitAsync();
         try
         {
-            if (Session is not IScoreKeeper score)
+            if (Session is null || (announcement = change(Session)) is null)
                 return null;
 
+            moment = Session.TakeMoment();
             StopReading();
             Asking = null;
-            announcement = change(score);
             await SaveAsync(Session);
         }
         finally
@@ -215,7 +251,7 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         }
 
         Changed?.Invoke();
-        await PresentAsync(announcement);
+        await PresentAsync(announcement, moment);
         return announcement;
     }
 
@@ -238,34 +274,41 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         command.Question is not null
         && (!command.AskOnlyIfProgressIsLost || (Session ?? LastSession(Game)) is { HasProgress: true, IsOver: false });
 
-    /// <summary>Carries out a command and returns the words to speak.</summary>
-    private string? Carry(GameCommand command)
+    /// <summary>Carries out a command and returns the words to speak, and the moment that it makes.</summary>
+    private (string? Words, Moment? Moment) Carry(GameCommand command)
     {
         if (command == PlatformCommands.OpenLast)
         {
             Session = LastSession(Game);
-            return $"Opening the last session. {Session!.Summary}.";
+            return ($"Opening the last session. {Session!.Summary}.", new(MomentKind.Welcome));
         }
 
         if (command == PlatformCommands.StartNew)
         {
             Session = Game.NewSession();
-            return $"Starting a new session of {Game.Name}.";
+            return ($"Starting a new session of {Game.Name}.", new(MomentKind.Start));
         }
 
         if (command == PlatformCommands.Reset)
         {
-            Session = Game.NewSession();
-            return "The game is reset.";
+            Session = Session!.AfterReset() ?? Game.NewSession();
+            return ("The game is reset.", new(MomentKind.Start));
         }
 
         if (command == PlatformCommands.Exit)
         {
             Session = null;
-            return $"Exiting {Game.Name}.";
+            return ($"Exiting {Game.Name}.", new(MomentKind.Goodbye));
         }
 
-        return Session!.Run(command.Id);
+        if (Session is null && Games.FirstOrDefault(g => PlatformCommands.Choose(g).Id == command.Id) is { } chosen)
+        {
+            Select(chosen);
+            return ($"{chosen.Name}. Say {(LastSession(chosen) is null ? "" : "open last session, or ")}start new session.", null);
+        }
+
+        var words = Session!.Run(command.Id);
+        return (words, Session.TakeMoment());
     }
 
     public async Task ConnectScreenAsync(IGameScreen? screen)
@@ -301,23 +344,32 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         }
     }
 
-    private async Task ReadAsync(IReadOnlyList<string> parts)
+    private async Task ReadAsync(IReadOnlyList<string> parts, string? scene, Moment? moment)
     {
         StopReading();
         var mine = new CancellationTokenSource();
         if (parts.Count > 1)
             _reading = mine;
+        var least = Task.CompletedTask;
+        if (scene is not null)
+        {
+            (Scene, _showing) = (scene, mine);
+            least = Task.Delay(LeastSceneTime, mine.Token);
+        }
 
         try
         {
-            for (var i = 0; i < parts.Count && !Muted; i++)
+            // With the sound off, there may still be a picture to show.
+            for (var i = 0; i < parts.Count && (!Muted || (i == 0 && scene is not null)); i++)
             {
                 if (i > 0 && BetweenParts is { } pause)
                     await pause(mine.Token);
                 mine.Token.ThrowIfCancellationRequested();
-                await await PresentAsync(parts[i], mine.Token);
+                await await PresentAsync(parts[i], i == 0 ? moment : null, mine.Token);
                 mine.Token.ThrowIfCancellationRequested();
             }
+
+            await least;
         }
         catch (OperationCanceledException)
         {
@@ -327,6 +379,12 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         {
             if (_reading == mine)
                 _reading = null;
+            if (_showing == mine)
+            {
+                (Scene, _showing) = (null, null);
+                await PresentAsync(null);
+            }
+
             Changed?.Invoke();
         }
     }
@@ -335,23 +393,32 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     {
         _reading?.Cancel();
         _reading = null;
+        _showing?.Cancel();
+        (Scene, _showing) = (null, null);
     }
 
     /// <summary>Updates the TV and starts speaking. The inner task ends when the speaking does.</summary>
-    private async Task<Task> PresentAsync(string? announcement, CancellationToken stop = default)
+    private async Task<Task> PresentAsync(string? announcement, Moment? moment = null, CancellationToken stop = default)
     {
         var words = Muted ? null : announcement;
+        var reaction = moment is null ? null : _cast.React(moment);
+        if (!ReferenceEquals(reaction, Reaction))
+        {
+            Reaction = reaction;
+            Changed?.Invoke();
+        }
+
         var screenSpeaks = false;
 
         if (Screen is { } screen)
             screenSpeaks = await screen.ShowAsync(new(
-                Game.Id, Session?.Save(), words, [.. Commands.Select(c => c.Id)], Asking?.Question));
+                Game.Id, Session?.Save(), words, [.. Commands.Select(c => c.Id)], Asking?.Question, reaction, Scene));
 
         stop.ThrowIfCancellationRequested();
-        return words is null ? Task.CompletedTask : SpeakAsync(words, screenSpeaks);
+        return words is null ? Task.CompletedTask : SpeakAsync(words, screenSpeaks, reaction);
     }
 
-    private async Task SpeakAsync(string words, bool onScreen)
+    private async Task SpeakAsync(string words, bool onScreen, Reaction? reaction)
     {
         _utterance?.Cancel();
         var mine = _utterance = new CancellationTokenSource();
@@ -360,7 +427,9 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         try
         {
             // The TV doesn't report when it has finished, so allow about as long as the words take.
-            await (onScreen ? Task.Delay(TimeToSay(words), mine.Token) : announcer.SpeakAsync(words));
+            await (onScreen ? Task.Delay(TimeToSay(words, reaction), mine.Token)
+                : reaction is not null ? announcer.SpeakAsync(words, reaction)
+                : announcer.SpeakAsync(words));
         }
         catch (Exception)
         {
@@ -374,9 +443,10 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     }
 
     /// <summary>Digits are short to write but long to say.</summary>
-    private static TimeSpan TimeToSay(string words)
+    private static TimeSpan TimeToSay(string words, Reaction? reaction)
     {
         var numbers = words.Split(' ').Count(w => w.Any(char.IsDigit));
-        return TimeSpan.FromMilliseconds(1000 + numbers * 800 + words.Count(c => !char.IsDigit(c)) * 80);
+        var first = reaction is null ? 0 : 900 + reaction.Words.Length * 100;
+        return TimeSpan.FromMilliseconds(first + 1000 + numbers * 800 + words.Count(c => !char.IsDigit(c)) * 80);
     }
 }

@@ -1,0 +1,42 @@
+@* Stays open after each name, because a party has more than one player. *@
+
+<Sheet Title="Add players" OnClose="OnClose" TakesFocus="false">
+    <form @onsubmit="Add">
+        <label for="player-name">Name</label>
+        <div class="typed">
+            <input id="player-name" class="plain" autocomplete="off" maxlength="@Player.LongestName" @bind="_name" @bind:event="oninput" @ref="_input" />
+            <button type="submit" class="key key-main">Add</button>
+        </div>
+    </form>
+    @if (Players.Count > 0)
+    {
+        <p>Playing: @string.Join(", ", Players.Select(p => p.Name)).</p>
+    }
+    <div class="sheet-keys">
+        <button type="button" class="key" @onclick="OnClose">Done</button>
+    </div>
+</Sheet>
+
+@code {
+    private ElementReference _input;
+    private string _name = "";
+
+    [Parameter, EditorRequired] public IReadOnlyList<Player> Players { get; set; } = [];
+    [Parameter] public EventCallback<string> OnAdd { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await _input.FocusAsync();
+    }
+
+    private async Task Add()
+    {
+        var name = _name.Trim();
+        _name = "";
+        if (name.Length > 0)
+            await OnAdd.InvokeAsync(name);
+        await _input.FocusAsync();
+    }
+}

@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\PartyGameHelper.Core\PartyGameHelper.Core.csproj" />
+    <ProjectReference Include="..\..\src\PartyGameHelper.Games.ScoreBoard\PartyGameHelper.Games.ScoreBoard.csproj" />
     <ProjectReference Include="..\..\src\PartyGameHelper.Games.Tambola\PartyGameHelper.Games.Tambola.csproj" />
     <ProjectReference Include="..\..\src\PartyGameHelper.Server\PartyGameHelper.Server.csproj" />
   </ItemGroup>

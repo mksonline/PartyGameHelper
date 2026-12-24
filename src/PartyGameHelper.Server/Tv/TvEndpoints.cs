@@ -1,6 +1,7 @@
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
+using PartyGameHelper.UI;
 using PartyGameHelper.Core;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -9,11 +10,15 @@ using Microsoft.AspNetCore.Http.HttpResults;
 namespace PartyGameHelper.Server.Tv;
 
 /// <summary>What the TV page receives: a drawn board, words to speak, and what its buttons need.</summary>
+/// <param name="Game">Id of the game that is being played or chosen.</param>
 /// <param name="Html">The board, or empty when no session is open.</param>
 /// <param name="Commands">Ids of the commands that can run now.</param>
 /// <param name="Question">The question waiting for a yes or a no, or null.</param>
-/// <param name="Wins">Who won what, oldest first.</param>
-public sealed record TvEvent(string Html, string? Words, IReadOnlyList<string> Commands, string? Question, IReadOnlyList<string> Wins);
+/// <param name="Wins">Who won what, oldest first, or null when the game doesn't keep winners.</param>
+/// <param name="Reaction">The cartoon sound and word to play before the words, or null.</param>
+/// <param name="Burst">The picture of that reaction, or empty.</param>
+public sealed record TvEvent(string Game, string Html, string? Words, IReadOnlyList<string> Commands, string? Question,
+    IReadOnlyList<string>? Wins, Reaction? Reaction, string Burst);
 
 /// <summary>
 /// The TV page and the calls around it. The server draws the board and streams it to the TV as
@@ -56,6 +61,8 @@ public static class TvEndpoints
         var valid = game is not null
             && update.Announcement is null or { Length: <= 200 }
             && update.Question is null or { Length: <= 200 }
+            && update.Scene is null or { Length: <= MaxIdLength }
+            && update.Reaction is null or { Words.Length: <= MaxIdLength, Sound.Length: <= MaxIdLength, Character: >= 0, Pitch: >= 0 and <= 2, Rate: >= .5 and <= 2 }
             && (update.Commands is null || (update.Commands.Count <= MaxCommands && update.Commands.All(id => id is { Length: <= MaxIdLength })))
             && (update.State is null || (update.State.Length <= MaxStateLength && game?.Restore(update.State) is not null));
 
@@ -142,7 +149,9 @@ public static class TvEndpoints
     {
         var game = games.First(g => g.Id == update.GameId);
         var wins = update.State is null ? null : (game.Restore(update.State) as IScoreKeeper)?.Wins;
-        return new(await DrawAsync(renderer, game.BoardView, update), update.Announcement, update.Commands ?? [], update.Question, wins ?? []);
+        return new(game.Id, await DrawAsync(renderer, game.BoardView, update), update.Announcement,
+            update.Commands ?? [], update.Question, wins, update.Reaction,
+            update is { Reaction: { } reaction, Scene: null } ? await RenderAsync(renderer, typeof(Burst), new() { [nameof(Burst.Reaction)] = reaction }) : "");
     }
 
     private static async Task<string> DrawAsync(HtmlRenderer renderer, Type board, ScreenUpdate update)
@@ -150,8 +159,13 @@ public static class TvEndpoints
         if (update.State is null)
             return "";
 
-        var parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { ["State"] = update.State });
-        return await renderer.Dispatcher.InvokeAsync(async () =>
-            (await renderer.RenderComponentAsync(board, parameters)).ToHtmlString());
+        var values = new Dictionary<string, object?> { ["State"] = update.State };
+        if (update.Scene is not null && board.IsAssignableTo(typeof(ISceneBoard)))
+            values[nameof(ISceneBoard.Scene)] = update.Scene;
+        return await RenderAsync(renderer, board, values);
     }
+
+    private static Task<string> RenderAsync(HtmlRenderer renderer, Type component, Dictionary<string, object?> values) =>
+        renderer.Dispatcher.InvokeAsync(async () =>
+            (await renderer.RenderComponentAsync(component, ParameterView.FromDictionary(values))).ToHtmlString());
 }

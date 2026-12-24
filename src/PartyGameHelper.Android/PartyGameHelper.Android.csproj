@@ -13,8 +13,8 @@
     <ApplicationTitle>PartyGameHelper</ApplicationTitle>
     <!-- Android treats a different id as a different app, so keep this one. -->
     <ApplicationId>com.mksonline.partygamehelper</ApplicationId>
-    <ApplicationDisplayVersion>0.4</ApplicationDisplayVersion>
-    <ApplicationVersion>4</ApplicationVersion>
+    <ApplicationDisplayVersion>0.6</ApplicationDisplayVersion>
+    <ApplicationVersion>6</ApplicationVersion>
     <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <RuntimeIdentifiers>android-arm64;android-arm</RuntimeIdentifiers>
@@ -34,6 +34,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PartyGameHelper.UI\PartyGameHelper.UI.csproj" />
+    <ProjectReference Include="..\PartyGameHelper.Games.ScoreBoard\PartyGameHelper.Games.ScoreBoard.csproj" />
     <ProjectReference Include="..\PartyGameHelper.Games.Tambola\PartyGameHelper.Games.Tambola.csproj" />
   </ItemGroup>
 

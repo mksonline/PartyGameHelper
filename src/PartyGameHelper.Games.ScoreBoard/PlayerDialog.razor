@@ -1,0 +1,26 @@
+@* Corrects a name that was misheard, or takes the player off the board. *@
+
+<Sheet Title="@Name" OnClose="OnClose">
+    <form @onsubmit="() => OnRename.InvokeAsync(_newName)">
+        <label for="new-name">Correct the name</label>
+        <div class="typed">
+            <input id="new-name" class="plain" autocomplete="off" maxlength="@Player.LongestName" @bind="_newName" @bind:event="oninput" />
+            <button type="submit" class="key">Save</button>
+        </div>
+    </form>
+    <div class="sheet-keys">
+        <button type="button" class="key" @onclick="OnRemove">Remove player</button>
+        <button type="button" class="key key-main" @onclick="OnClose">Close</button>
+    </div>
+</Sheet>
+
+@code {
+    private string _newName = "";
+
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public EventCallback<string> OnRename { get; set; }
+    [Parameter] public EventCallback OnRemove { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override void OnInitialized() => _newName = Name;
+}

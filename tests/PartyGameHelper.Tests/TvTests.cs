@@ -68,6 +68,25 @@ public class TvTests(WebApplicationFactory<Program> server) : IClassFixture<WebA
         Assert.Equal(["yes", "no"], shown.Commands);
         Assert.Equal("Do you want to reset this game?", shown.Question);
         Assert.Equal(["Seema completed first row"], shown.Wins);
+        Assert.Equal("tambola", shown.Game);
+
+        await Put(code, "1\nPrasun|5", "score-board");
+        var scores = await Next(tv);
+        Assert.Equal("score-board", scores.Game);
+        Assert.Null(scores.Wins);
+        Assert.Contains("Prasun leads", scores.Html);
+        Assert.DoesNotContain("<button", scores.Html);
+
+        await _http.PutAsJsonAsync($"/api/screens/{code}", new ScreenUpdate("score-board", "1\nPrasun|5\nSeema|1", null, Scene: "podium"));
+        Assert.Contains("Prasun winning, Seema losing", (await Next(tv)).Html);
+
+        var reaction = new CartoonCast().React(new(MomentKind.Good, 1));
+        await _http.PutAsJsonAsync($"/api/screens/{code}", new ScreenUpdate("score-board", "1\nPrasun|5", "Prasun, 5 in round 1.", Reaction: reaction));
+        var reacting = await Next(tv);
+        Assert.Equal(reaction, reacting.Reaction);
+        Assert.Contains(reaction.Words, reacting.Burst);
+        var tooLong = reaction with { Words = new('a', 41) };
+        Assert.Equal(HttpStatusCode.BadRequest, (await _http.PutAsJsonAsync($"/api/screens/{code}", new ScreenUpdate("score-board", null, null, Reaction: tooLong))).StatusCode);
     }
 
     [Fact]

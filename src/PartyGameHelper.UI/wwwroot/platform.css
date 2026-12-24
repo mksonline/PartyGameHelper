@@ -246,7 +246,8 @@ ol { margin: 0; padding: 0; list-style: none; }
 
     /* Four equal buttons, two by two: the main one and Winners, then Reset and Exit. */
     .play-keys { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem .5rem; padding: 0 0 .4rem; }
-    .play-keys:not(:has(.hold)) .key-main { grid-column: 1 / -1; }
+    /* An odd number of buttons gives the main one a row of its own. */
+    .play-keys .key-main:first-of-type:nth-last-of-type(odd) { grid-column: 1 / -1; }
     .play-keys .key { min-height: max(2.75rem, 13.5vh); gap: .1rem; padding: .15em; font-size: clamp(1rem, 1.5vw, 1.5rem); }
     .play-keys .key .key-icon { width: 1.5rem; height: 1.5rem; }
 }

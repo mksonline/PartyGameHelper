@@ -27,6 +27,8 @@ window.partyGameHelper = {
         ears.maxAlternatives = 5;
         // Phones handle one sentence at a time more reliably than an endless one.
         ears.continuous = !matchMedia('(pointer: coarse)').matches;
+        // Unfinished words show that someone has gone on talking. An endless session reports the start of speech only once.
+        ears.interimResults = ears.continuous;
         ears.onspeechstart = () => { if (this.ears === ears) page.invokeMethodAsync('SpeechStarted'); };
         ears.onresult = e => {
             failures = 0;
@@ -35,6 +37,8 @@ window.partyGameHelper = {
             for (let i = e.resultIndex; i < e.results.length; i++)
                 if (e.results[i].isFinal)
                     page.invokeMethodAsync('Heard', Array.from(e.results[i], guess => guess.transcript));
+                else
+                    page.invokeMethodAsync('SpeechStarted');
         };
         ears.onerror = e => {
             if (this.ears !== ears) return;

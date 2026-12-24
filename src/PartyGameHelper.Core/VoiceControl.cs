@@ -66,6 +66,7 @@ public sealed class VoiceControl : IVoiceListener, IDisposable
     private bool _microphoneOpen;
     private bool _personSpeaking;
     private bool _answering;
+    private bool _waitedForMore;
     private IReadOnlyList<string> _now = [""];
     private readonly List<IReadOnlyList<string>> _waiting = [];
     private Action? _interrupt;
@@ -81,10 +82,17 @@ public sealed class VoiceControl : IVoiceListener, IDisposable
         _input = input;
         _host.Changed += FollowHost;
         _host.BetweenParts = WaitForStopAsync;
+        _host.BeforeReply = WaitForMoreAsync;
     }
 
     /// <summary>How long a long answer waits for someone to say "stop" before it reads on.</summary>
     public TimeSpan PauseInAnswers { get; init; } = TimeSpan.FromSeconds(2.5);
+
+    /// <summary>
+    /// How long the reply to a score waits, because people pause between "Prasun 5" and "Seema 6", and the microphone is
+    /// closed during the reply.
+    /// </summary>
+    public TimeSpan PauseBeforeReply { get; init; } = TimeSpan.FromSeconds(1.2);
 
     /// <summary>True when the person has asked the app to listen, even while it pauses to speak.</summary>
     public bool IsOn { get; private set; }
@@ -161,6 +169,32 @@ public sealed class VoiceControl : IVoiceListener, IDisposable
             await Task.Delay(PauseInAnswers / 10, stop);
     }
 
+    private async Task<bool> WaitForMoreAsync()
+    {
+        // Only once for sentences that came together, so that their replies follow each other.
+        if (!IsOn || !_answering || _waitedForMore)
+            return !IsDictating;
+
+        _waitedForMore = true;
+        _personSpeaking = false;
+        var began = Stopwatch.GetTimestamp();
+        var quietSince = began;
+        var heard = _waiting.Count;
+        while (IsOn && !IsDictating && Stopwatch.GetElapsedTime(began) < PauseBeforeReply * 4)
+        {
+            if (_waiting.Count != heard)
+                (began, quietSince, heard) = (Stopwatch.GetTimestamp(), Stopwatch.GetTimestamp(), _waiting.Count);
+            else if (_personSpeaking)
+                quietSince = Stopwatch.GetTimestamp();
+            // Someone who started a sentence gets longer, because its words only come at its end.
+            if (Stopwatch.GetElapsedTime(quietSince) >= PauseBeforeReply)
+                break;
+            await Task.Delay(PauseBeforeReply / 20);
+        }
+
+        return !IsDictating;
+    }
+
     async Task IVoiceListener.HeardAsync(IReadOnlyList<string> guesses)
     {
         _personSpeaking = false;
@@ -179,6 +213,7 @@ public sealed class VoiceControl : IVoiceListener, IDisposable
 
             _now = [""];
             _command = null;
+            _waitedForMore = false;
         }
 
         // The microphone opens in the pauses of a long answer, and what is said there, such as "stop", can't wait for its end.
@@ -311,6 +346,7 @@ public sealed class VoiceControl : IVoiceListener, IDisposable
     {
         _host.Changed -= FollowHost;
         _host.BetweenParts = null;
+        _host.BeforeReply = null;
         IsOn = false;
         _ = UpdateMicrophoneAsync();
     }

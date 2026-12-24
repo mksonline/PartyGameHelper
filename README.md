@@ -72,6 +72,15 @@ every ten numbers, or at a tap. A game answers questions in `IGameSession.Answer
 - Browsers only open the microphone on an `https` address or on `localhost`, so voice does not work on a phone that
   opens the `http://192.168...` address above.
 
+## Score Keeper
+
+Tap **Score Keeper** to see who won what. Hold it for 3 seconds, say "Seema completed first row" and let go, and the
+win is saved as text with the session. No sound is kept. The usual prizes get one standard wording, so "2nd line" is
+saved as "second row". Anything else is saved in the words that were used. "Who won what", "who completed first row"
+and "what did Seema win" are answered out loud.
+
+Any game gets the button when its session implements `IScoreKeeper`.
+
 ## Not built yet
 
 Matter, starting the TV with Google Cast, and inviting players.

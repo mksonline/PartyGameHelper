@@ -1,0 +1,55 @@
+@* The winners so far, with a way to type one in and to take one back. *@
+@inject GameHost Host
+
+<Sheet Title="Winners" OnClose="OnClose">
+    @if (Score.Wins.Count == 0)
+    {
+        <p>No winners saved yet.</p>
+    }
+    else
+    {
+        <ul class="wins">
+            @foreach (var win in Score.Wins)
+            {
+                <li @key="win">
+                    <span>@win</span>
+                    <button type="button" aria-label="Remove: @win" @onclick="() => Host.RemoveWinAsync(win)">Remove</button>
+                </li>
+            }
+        </ul>
+    }
+    <p>To add one by voice, exit this window and hold Score Keeper for 3 seconds.</p>
+
+    <form @onsubmit="AddTyped">
+        <label for="typed-win">Or type who won</label>
+        <div class="typed">
+            <input id="typed-win" class="plain" autocomplete="off" maxlength="120" placeholder="Seema completed first row" @bind="_typed" />
+            <button type="submit" class="key">Save</button>
+        </div>
+    </form>
+
+    <div class="sheet-keys">
+        @if (Score.Wins.Count > 0 && !Host.Muted)
+        {
+            <button type="button" class="key" @onclick="ReadOut">Read out</button>
+        }
+        <button type="button" class="key key-main" @onclick="OnClose">Exit</button>
+    </div>
+</Sheet>
+
+@code {
+    private string _typed = "";
+
+    [Parameter, EditorRequired] public IScoreKeeper Score { get; set; } = null!;
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private async Task AddTyped()
+    {
+        var typed = _typed.Trim();
+        _typed = "";
+        if (typed.Length > 0)
+            await Host.RecordWinAsync([typed]);
+    }
+
+    private Task ReadOut() => Host.HearAsync("who won what");
+}

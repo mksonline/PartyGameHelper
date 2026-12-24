@@ -26,7 +26,16 @@ public interface IVoiceInput
 
     /// <summary>Lets go of the microphone.</summary>
     Task StopAsync();
+
+    /// <summary>
+    /// Takes down everything said until <paramref name="release"/> is cancelled, across any pauses.
+    /// Only the words come back. No recording is kept.
+    /// </summary>
+    Task<Dictation> DictateAsync(CancellationToken release);
 }
+
+/// <param name="Guesses">What was said, best guess first. Empty when nothing was heard.</param>
+public sealed record Dictation(IReadOnlyList<string> Guesses, VoiceProblem? Problem = null);
 
 public interface IVoiceListener
 {
@@ -69,13 +78,16 @@ public sealed class VoiceControl : IVoiceListener, IDisposable
     /// <summary>True when the person has asked the app to listen, even while it pauses to speak.</summary>
     public bool IsOn { get; private set; }
 
+    /// <summary>True from the start of <see cref="DictateAsync"/> until its words are known.</summary>
+    public bool IsDictating { get; private set; }
+
     /// <summary>Why listening stopped, or null.</summary>
     public VoiceProblem? Problem { get; private set; }
 
     /// <summary>The last thing heard since listening was turned on.</summary>
     public HeardWords? LastHeard { get; private set; }
 
-    /// <summary>Raised when <see cref="IsOn"/> or <see cref="Problem"/> changes.</summary>
+    /// <summary>Raised when <see cref="IsOn"/>, <see cref="IsDictating"/> or <see cref="Problem"/> changes.</summary>
     public event Action? Changed;
 
     /// <summary>Raised after words were heard and any command in them has run.</summary>
@@ -88,6 +100,40 @@ public sealed class VoiceControl : IVoiceListener, IDisposable
         LastHeard = null;
         Changed?.Invoke();
         await UpdateMicrophoneAsync();
+    }
+
+    /// <summary>
+    /// Takes down what is said while a button is held, whether or not listening for commands is on.
+    /// The words are not treated as a command.
+    /// </summary>
+    /// <returns>What was said, best guess first. Empty when nothing was heard or <see cref="Problem"/> is set.</returns>
+    public async Task<IReadOnlyList<string>> DictateAsync(CancellationToken release)
+    {
+        if (IsDictating)
+            return [];
+
+        IsDictating = true;
+        Problem = null;
+        Changed?.Invoke();
+        try
+        {
+            await _host.HushAsync();
+            await UpdateMicrophoneAsync();
+            var dictation = await _input.DictateAsync(release);
+            Problem = dictation.Problem;
+            return dictation.Guesses;
+        }
+        catch (Exception)
+        {
+            Problem = VoiceProblem.NotSupported;
+            return [];
+        }
+        finally
+        {
+            IsDictating = false;
+            Changed?.Invoke();
+            await UpdateMicrophoneAsync();
+        }
     }
 
     void IVoiceListener.SpeechStarted() => _personSpeaking = true;
@@ -109,7 +155,7 @@ public sealed class VoiceControl : IVoiceListener, IDisposable
         _personSpeaking = false;
 
         // Words can still arrive just after the microphone was told to close.
-        if (!IsOn || _host.IsSpeaking || guesses.Count == 0)
+        if (!IsOn || IsDictating || _host.IsSpeaking || guesses.Count == 0)
             return;
 
         var heard = new HeardWords(guesses[0], new(CommandResult.NotAvailable));
@@ -145,7 +191,7 @@ public sealed class VoiceControl : IVoiceListener, IDisposable
         await _oneAtATime.WaitAsync();
         try
         {
-            var open = IsOn && !_host.IsSpeaking;
+            var open = IsOn && !IsDictating && !_host.IsSpeaking;
             if (open == _microphoneOpen)
                 return;
 

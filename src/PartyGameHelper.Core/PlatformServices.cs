@@ -13,6 +13,9 @@ public interface IAnnouncer
 {
     /// <summary>Completes when the words have been spoken or were cut short by newer ones.</summary>
     Task SpeakAsync(string words);
+
+    /// <summary>Cuts short what is being spoken, if anything.</summary>
+    Task StopAsync();
 }
 
 /// <summary>What a second screen, such as a TV, needs in order to show the game.</summary>

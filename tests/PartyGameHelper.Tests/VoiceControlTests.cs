@@ -171,6 +171,47 @@ public class VoiceControlTests
         Assert.Equal(2, _announcer.Spoken.Count);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Holding_a_button_takes_down_words_without_running_them(bool listening)
+    {
+        await StartAsync();
+        await _voice.SetAsync(listening);
+        using var held = new CancellationTokenSource();
+        var taking = _voice.DictateAsync(held.Token);
+
+        Assert.True(_voice.IsDictating);
+        Assert.False(_microphone.Open);
+        if (listening)
+            await _microphone.Say("next");
+
+        _microphone.Dictated = new(["next"]);
+        held.Cancel();
+        Assert.Equal(["next"], await taking);
+        Assert.False(_voice.IsDictating);
+        Assert.Equal(listening, _microphone.Open);
+        Assert.False(_host.Session!.HasProgress);
+    }
+
+    [Fact]
+    public async Task Holding_a_button_reports_a_blocked_microphone()
+    {
+        _microphone.Dictated = new([], VoiceProblem.NotAllowed);
+        Assert.Empty(await _voice.DictateAsync(new(canceled: true)));
+        Assert.Equal(VoiceProblem.NotAllowed, _voice.Problem);
+    }
+
+    [Fact]
+    public async Task Holding_a_button_cuts_the_app_short()
+    {
+        await StartAsync();
+        await _host.RunAsync("pick-next");
+        Assert.True(_host.IsSpeaking);
+        await _voice.DictateAsync(new(canceled: true));
+        Assert.False(_host.IsSpeaking);
+    }
+
     private async Task StartAsync()
     {
         await _host.RunAsync("start-new");
@@ -199,6 +240,16 @@ public class VoiceControlTests
             return Task.CompletedTask;
         }
 
+        public Dictation Dictated { get; set; } = new([]);
+
+        public async Task<Dictation> DictateAsync(CancellationToken release)
+        {
+            var released = new TaskCompletionSource();
+            using var _ = release.Register(released.SetResult);
+            await released.Task;
+            return Dictated;
+        }
+
         public Task Say(params string[] guesses) => Listener!.HeardAsync(guesses);
     }
 
@@ -214,6 +265,12 @@ public class VoiceControlTests
             _speaking.TrySetResult();
             Spoken.Add(words);
             return (_speaking = new()).Task;
+        }
+
+        public Task StopAsync()
+        {
+            _speaking.TrySetResult();
+            return Task.CompletedTask;
         }
 
         public void Finish() => _speaking.SetResult();

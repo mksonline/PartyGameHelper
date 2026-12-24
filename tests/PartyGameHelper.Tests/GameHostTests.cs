@@ -213,6 +213,21 @@ public class GameHostTests
         Assert.All(tv.Updates, u => Assert.Null(u.Announcement));
     }
 
+    [Fact]
+    public async Task Winners_are_spoken_saved_and_read_back()
+    {
+        var host = await NewHost();
+        Assert.Null(await host.RecordWinAsync(["Seema completed first row"]));
+        await host.RunAsync("start-new");
+        await host.RecordWinAsync(["Seema completed first row"]);
+        Assert.Equal("Saved. Seema completed first row.", _announcer.Spoken[^1]);
+
+        var later = await NewHost();
+        await later.RunAsync("open-last");
+        Assert.Equal(CommandResult.Answered, (await later.HearAsync("who won what")).Result);
+        Assert.Equal("Seema completed first row.", _announcer.Spoken[^1]);
+    }
+
     private async Task<GameHost> NewHost()
     {
         var host = new GameHost([new TambolaGame()], _store, _announcer);
@@ -245,6 +260,8 @@ public class GameHostTests
             Spoken.Add(words);
             return Task.CompletedTask;
         }
+
+        public Task StopAsync() => Task.CompletedTask;
     }
 
     private sealed class Tv : IGameScreen

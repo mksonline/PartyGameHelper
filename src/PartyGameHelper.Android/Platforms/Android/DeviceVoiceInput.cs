@@ -36,10 +36,7 @@ public sealed class DeviceVoiceInput : Java.Lang.Object, IVoiceInput, IRecogniti
 
     public Task StartAsync(IVoiceListener listener) => MainThread.InvokeOnMainThreadAsync(async () =>
     {
-        var problem = !SpeechRecognizer.IsRecognitionAvailable(Platform.AppContext) ? VoiceProblem.NotSupported
-            : await Permissions.RequestAsync<Permissions.Microphone>() != PermissionStatus.Granted ? VoiceProblem.NotAllowed
-            : (VoiceProblem?)null;
-        if (problem is { } reason)
+        if (await FindProblemAsync() is { } reason)
         {
             _ = listener.StoppedAsync(reason);
             return;
@@ -56,6 +53,25 @@ public sealed class DeviceVoiceInput : Java.Lang.Object, IVoiceInput, IRecogniti
         Close();
     });
 
+    public Task<Dictation> DictateAsync(CancellationToken release) => MainThread.InvokeOnMainThreadAsync(async () =>
+        await FindProblemAsync() is { } reason ? new Dictation([], reason) : await new DeviceDictation().TakeAsync(release));
+
+    private static async Task<VoiceProblem?> FindProblemAsync() =>
+        !SpeechRecognizer.IsRecognitionAvailable(Platform.AppContext) ? VoiceProblem.NotSupported
+        : await Permissions.RequestAsync<Permissions.Microphone>() != PermissionStatus.Granted ? VoiceProblem.NotAllowed
+        : null;
+
+    /// <summary>Asks for one sentence, in the given language or the phone's own.</summary>
+    internal static Intent Request(string? language)
+    {
+        var intent = new Intent(RecognizerIntent.ActionRecognizeSpeech);
+        intent.PutExtra(RecognizerIntent.ExtraLanguageModel, RecognizerIntent.LanguageModelFreeForm);
+        intent.PutExtra(RecognizerIntent.ExtraMaxResults, 5);
+        if (language is not null)
+            intent.PutExtra(RecognizerIntent.ExtraLanguage, language);
+        return intent;
+    }
+
     private void Listen()
     {
         Close();
@@ -66,14 +82,8 @@ public sealed class DeviceVoiceInput : Java.Lang.Object, IVoiceInput, IRecogniti
             return;
         }
 
-        var intent = new Intent(RecognizerIntent.ActionRecognizeSpeech);
-        intent.PutExtra(RecognizerIntent.ExtraLanguageModel, RecognizerIntent.LanguageModelFreeForm);
-        intent.PutExtra(RecognizerIntent.ExtraMaxResults, 5);
-        if (_language is not null)
-            intent.PutExtra(RecognizerIntent.ExtraLanguage, _language);
-
         _recognizer.SetRecognitionListener(this);
-        _recognizer.StartListening(intent);
+        _recognizer.StartListening(Request(_language));
     }
 
     private void Close()

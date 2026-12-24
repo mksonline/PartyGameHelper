@@ -26,4 +26,10 @@ public sealed class DeviceAnnouncer : IAnnouncer
         var mine = _current = new CancellationTokenSource();
         await TextToSpeech.Default.SpeakAsync(words, cancelToken: mine.Token);
     }
+
+    public Task StopAsync()
+    {
+        _current?.Cancel();
+        return Task.CompletedTask;
+    }
 }

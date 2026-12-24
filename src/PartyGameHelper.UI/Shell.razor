@@ -58,7 +58,7 @@
 
     @if (Host.IsReading)
     {
-        <p class="notice notice-act">Reading the numbers.
+        <p class="notice notice-act">Reading it out.
             <button type="button" @onclick="() => Run(PlatformCommands.Stop)">@PlatformCommands.Stop.Label</button>
         </p>
     }
@@ -106,7 +106,7 @@
     <Sheet Title="@asking.Question" OnClose="() => Run(PlatformCommands.No)">
         @if ((Host.Session ?? Host.LastSession(Host.Game)) is { HasProgress: true } atStake)
         {
-            <p>@atStake.Summary. @(asking == PlatformCommands.Exit ? "You can open this session again later." : "This clears them, and they can't be brought back.")</p>
+            <p>@atStake.Summary. @(asking == PlatformCommands.Exit ? "You can open this session again later." : Loss(atStake))</p>
         }
         @if (Voice.IsOn)
         {
@@ -119,6 +119,16 @@
     </Sheet>
 }
 
+@if (_scoreOpen && Host.Session is IScoreKeeper winners)
+{
+    <ScoreDialog Score="winners" OnClose="() => _scoreOpen = false" />
+}
+
+@if (_scoreNote is not null)
+{
+    <div class="hold-note" role="status"><strong>@_scoreNote</strong></div>
+}
+
 @if (_tvOpen)
 {
     <TvDialog OnClose="() => _tvOpen = false" />
@@ -128,9 +138,12 @@
     // Long enough to swallow a nervous double tap, short enough not to hold up a fast game.
     private static readonly TimeSpan RestAfterCommand = TimeSpan.FromMilliseconds(700);
 
+    private static readonly TimeSpan ScoreNoteStays = TimeSpan.FromSeconds(5);
+
     private DotNetObjectReference<Shell>? _self;
     private GameCommand? _resting;
-    private bool _ready, _tvOpen, _canFullScreen, _fullScreen;
+    private string? _scoreNote;
+    private bool _ready, _tvOpen, _scoreOpen, _canFullScreen, _fullScreen;
 
     private TvScreen? Tv => Host.Screen as TvScreen;
 
@@ -167,6 +180,10 @@
         await Js.InvokeVoidAsync("partyGameHelper.onFullScreenChange", _self);
     }
 
+    private static string Loss(IGameSession session) => session is IScoreKeeper { Wins.Count: > 0 }
+        ? "This clears them and the winners, and they can't be brought back."
+        : "This clears them, and they can't be brought back.";
+
     private Dictionary<string, object> BoardParameters(IGameSession session) => new()
     {
         ["State"] = session.Save(),
@@ -179,6 +196,10 @@
             <button type="button" class="key key-main @(_resting == command ? "is-down" : "")" disabled="@(_resting == command)" @onclick="() => Run(command)">@command.Label</button>
         }
         <button type="button" class="key" disabled="@(!session.HasProgress)" @onclick="() => Run(PlatformCommands.Reset)">@PlatformCommands.Reset.Label</button>
+        @if (session is IScoreKeeper)
+        {
+            <HoldToTalk Prompt="Say “Seema completed first row”, then let go." OnWords="AddWinner" OnTap="() => _scoreOpen = true">Score Keeper</HoldToTalk>
+        }
         <button type="button" class="key" @onclick="() => Run(PlatformCommands.Exit)">@PlatformCommands.Exit.Label</button>
     </div>;
 
@@ -199,6 +220,19 @@
 
         await Host.RunAsync(command.Id);
         await Js.InvokeVoidAsync("partyGameHelper.keepAwake", Host.Session is not null);
+    }
+
+    private async Task AddWinner(IReadOnlyList<string> guesses)
+    {
+        // A problem with the microphone has its own notice.
+        if (Voice.Problem is not null)
+            return;
+
+        var note = _scoreNote = await Host.RecordWinAsync(guesses);
+        StateHasChanged();
+        await Task.Delay(ScoreNoteStays);
+        if (_scoreNote == note)
+            _scoreNote = null;
     }
 
     private void OnHeard(HeardWords heard) => _ = InvokeAsync(async () =>

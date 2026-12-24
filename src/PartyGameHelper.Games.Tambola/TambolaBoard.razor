@@ -1,21 +1,31 @@
 @* Draws the board from the saved state alone, so the phone and the TV show the same thing. *@
 
+@{ var recent = _session.Picked.Reverse().Skip(1).Take(RecentPlaces).ToArray(); }
+
 <div class="tambola">
     <section class="tambola-now" aria-live="polite">
         @if (_session.Current is { } current)
         {
-            <div class="tambola-coin tambola-big" @key="current" aria-label="Current number @current">@current</div>
+            <div class="tambola-moon" @key="current" aria-label="Current number @current">@current</div>
         }
         else
         {
-            <div class="tambola-big tambola-empty"><span>Ready</span></div>
+            <div class="tambola-moon tambola-empty"><span>Ready</span></div>
         }
         <div class="tambola-side">
             <p class="tambola-count">@(_session.IsOver ? "All 90 picked" : _session.Summary)</p>
             <ol class="tambola-recent" aria-label="Numbers before this one, newest first">
-                @foreach (var number in _session.Picked.Reverse().Skip(1).Take(4))
+                @* Every place is always drawn, so nothing moves as the numbers come in. *@
+                @for (var i = 0; i < RecentPlaces; i++)
                 {
-                    <li class="tambola-coin" @key="number">@number</li>
+                    if (i < recent.Length)
+                    {
+                        <li class="tambola-lit">@recent[i]</li>
+                    }
+                    else
+                    {
+                        <li class="tambola-dark" aria-hidden="true"></li>
+                    }
                 }
             </ol>
         </div>
@@ -38,6 +48,8 @@
 </div>
 
 @code {
+    private const int RecentPlaces = 6;
+
     private TambolaSession _session = new();
 
     [Parameter, EditorRequired] public string State { get; set; } = "";
@@ -50,5 +62,5 @@
         number == _session.Current ? "current" : _session.Picked.Contains(number) ? "picked" : "not picked";
 
     private string Look(int number) =>
-        number == _session.Current ? "tambola-coin tambola-current" : _session.Picked.Contains(number) ? "tambola-coin" : "tambola-hole";
+        number == _session.Current ? "tambola-current" : _session.Picked.Contains(number) ? "tambola-lit" : "tambola-dark";
 }

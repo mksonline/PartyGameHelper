@@ -15,8 +15,12 @@
     75% { transform: translate(-6px, 4px); }
 }
 
-#waiting { position: fixed; inset: 0; display: grid; align-content: center; justify-items: center; text-align: center; font-size: 4.5vh; font-weight: 600; }
-.tv-code { font-size: 30vh; font-weight: 800; line-height: 1; letter-spacing: .06em; color: var(--marigold); text-shadow: 0 .04em 0 var(--marigold-deep); }
+/* The TV has no buttons beside the board, so the numbers can take their room. */
+.tv .tambola { --moon-size: min(18vw, 32vh); --recent-size: min(4.3vw, 8vh); padding: 0; }
 
-#sound { position: fixed; left: 4vw; bottom: 4vh; font-size: 3.4vh; }
-#lost { position: fixed; right: 4vw; bottom: 3vh; padding: .3em .8em; border-radius: .4em; background: var(--paper); color: var(--marigold-ink); font-size: 3vh; font-weight: 700; }
+#waiting { position: fixed; inset: 0; display: grid; align-content: center; justify-items: center; text-align: center; font-size: 4.5vh; font-weight: 600; }
+.tv-code { font-size: 30vh; font-weight: 800; line-height: 1; letter-spacing: .06em; color: var(--lamp); text-shadow: 0 .04em 0 var(--lamp-deep); }
+
+/* Fits under the current number, so it never covers the board. */
+#sound { position: fixed; left: 3.5vw; bottom: 4vh; width: 18.5vw; font-size: min(1.7vw, 3vh); }
+#lost { position: fixed; right: 4vw; bottom: 3vh; padding: .3em .8em; border-radius: .4em; background: var(--paper); color: var(--lamp-ink); font-size: 3vh; font-weight: 700; }

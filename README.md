@@ -60,4 +60,4 @@ sound and the TV come from the platform, so a new game gets them without extra w
 Voice listening, Matter, starting the TV with Google Cast, and inviting players.
 The TV page has been tried in desktop Chrome only, not on a real TV.
 
-The Baloo 2 typeface is used under the SIL Open Font License, included beside the font file.
+The Laila typeface is used under the SIL Open Font License, included beside the font files.

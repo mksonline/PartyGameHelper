@@ -66,6 +66,9 @@ public class ScoreBoardTests
     [InlineData("Prasun round 3 3", 3, 3)]
     [InlineData("Prasun scored 5 points in round 2", 2, 5)]
     [InlineData("Prasun scored 8", 3, 8)]
+    [InlineData("Round 1, Prasun, 5", 1, 5)]
+    [InlineData("round two prasoon scored 20 points", 2, 20)]
+    [InlineData("In round 2 Prasun got minus 5", 2, -5)]
     public void Fills_in_a_score_by_voice(string said, int round, int score)
     {
         var board = Board("3\nPrasun|,,\nSeema|,,");
@@ -84,6 +87,11 @@ public class ScoreBoardTests
     [InlineData("add some salt")]
     [InlineData("remove your shoes")]
     [InlineData("the next round is on me")]
+    [InlineData("round 1")]
+    [InlineData("round 1 Prasun")]
+    [InlineData("round 1 Prasun round 2 5")]
+    [InlineData("in round 2 we were 5")]
+    [InlineData("is Prasun coming")]
     [InlineData("are you winning at work")]
     [InlineData("")]
     public async Task Chatter_changes_nothing(string said)
@@ -114,6 +122,11 @@ public class ScoreBoardTests
     [InlineData("who is winning", "Seema", "12")]
     [InlineData("Who's winning?", "Seema", "12")]
     [InlineData("who is in the lead", "Seema", "12")]
+    [InlineData("who has the most points", "Seema", "12")]
+    [InlineData("who has the maximum score", "Seema", "12")]
+    [InlineData("is Prasun winning", "Seema", "12")]
+    [InlineData("who has the least points", "Manish", "minus 1")]
+    [InlineData("is Seema losing", "Manish", "minus 1")]
     [InlineData("who is losing", "Manish", "minus 1")]
     [InlineData("who is loosing", "Manish", "minus 1")]
     [InlineData("what is Prasun's score", "Prasun", "8")]

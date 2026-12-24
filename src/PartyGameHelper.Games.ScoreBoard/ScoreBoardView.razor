@@ -140,7 +140,7 @@
     }
     else if (_changing is { } name && _session.Named(name) is not null)
     {
-        <PlayerDialog Name="@name" OnRename="Rename" OnRemove="Remove" OnClose="() => _changing = null" />
+        <PlayerDialog Name="@name" Players="_session.Players" OnRename="Rename" OnRemove="Remove" OnClose="() => _changing = null" />
     }
     else if (_adding)
     {

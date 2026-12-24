@@ -51,6 +51,12 @@ public static partial class ScoreBoardWords
             return FindPlayer(rest, board, wholeSentence: true) is { } leaving ? board.RemovePlayer(leaving.Player.Name) : null;
         }
 
+        // "Round 1, Prasun, 5" says the round first.
+        var start = words is ["in", ..] ? 1 : 0;
+        if (words.Length > start && Round.Contains(words[start])
+            && Number(words, start + 1, soundsLike: true) is { } first && FindPlayer(words[first.Next..], board) is { } scorer)
+            return Score([.. words[start..first.Next], .. words[(first.Next + scorer.Length)..]], scorer.Player, board);
+
         return FindPlayer(words, board) is { } found ? Score(words[found.Length..], found.Player, board) : null;
     }
 

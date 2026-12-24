@@ -100,7 +100,7 @@ every ten numbers, or at a tap. A game answers questions in `IGameSession.Answer
 | --- | --- |
 | "Add player Manish", "Remove Prasun" | A player joins or leaves. "Add players Manish, Seema and Prasun" adds three. |
 | "Next round" | The next number follows by itself. Only the last round can be removed ("Remove last round"). |
-| "Prasun, round 1, 5" | Fills in or corrects that score. "Prasun scored 5" fills in the current round. |
+| "Prasun, round 1, 5" | Fills in or corrects that score. "Round 1, Prasun, 5" works too. "Prasun scored 5" fills in the current round. |
 | "Undo" | Takes back the last change, up to 50 of them, until the app is closed. |
 | "What is Prasun's score", "Who is winning", "Who is losing", "Stats" | Answers out loud. Who is winning or losing also shows both of them: the winner blushes and the loser cries. |
 

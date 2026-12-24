@@ -12,11 +12,11 @@ public static class ScoreBoardAnswers
     private const int LongestPart = 200;
 
     private static readonly HashSet<string> Top =
-        ["winning", "winner", "winners", "won", "wins", "win", "leading", "leader", "leaders", "lead", "first", "ahead", "top", "front", "highest", "best"];
+        ["winning", "winner", "winners", "won", "wins", "win", "leading", "leader", "leaders", "lead", "first", "ahead", "top", "front", "highest", "best", "most", "maximum"];
 
     // "Loosing" is how "losing" is often written.
     private static readonly HashSet<string> Bottom =
-        ["losing", "loosing", "loser", "losers", "looser", "lost", "loses", "lose", "last", "behind", "bottom", "lowest", "trailing", "worst"];
+        ["losing", "loosing", "loser", "losers", "looser", "lost", "loses", "lose", "last", "behind", "bottom", "lowest", "trailing", "worst", "least", "fewest", "minimum"];
 
     private static readonly HashSet<string> Scoring =
         ["score", "scores", "scored", "scoring", "point", "points", "total", "totals", "doing", "got", "stats", "stat", "statistics", "standing", "standings", "status"];
@@ -63,6 +63,9 @@ public static class ScoreBoardAnswers
         if (words.Count == 0 || !words.All(Known.Contains))
             return default;
 
+        // "Is Prasun winning?" is best answered with who is.
+        if (player is not null && round is null && words[0] == "is" && words.Any(w => Top.Contains(w) || Bottom.Contains(w)))
+            return (words.Any(Bottom.Contains) ? Topic.Losing : Topic.Winning, null, null);
         if (player is not null)
             return words.Any(Scoring.Contains) || (words.Contains("how") && words.Contains("many")) ? (Topic.OnePlayer, player, round) : default;
 

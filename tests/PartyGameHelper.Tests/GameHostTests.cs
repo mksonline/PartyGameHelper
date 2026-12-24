@@ -226,6 +226,9 @@ public class GameHostTests
         Assert.True(host.IsSpeaking);
 
         await host.SetMutedAsync(true);
+        // The words end on another thread, long before their time is up.
+        for (var i = 0; i < 40 && host.IsSpeaking; i++)
+            await Task.Delay(20);
         Assert.False(host.IsSpeaking);
         Assert.True(_announcer.Stopped);
         // Empty words cut off the words that the TV is speaking.

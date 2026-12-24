@@ -1,0 +1,56 @@
+namespace PartyGameHelper.Core;
+
+/// <summary>
+/// One thing the host can ask for. Buttons, voice and Matter all run commands by <see cref="Id"/>,
+/// so an action behaves the same however it was asked for.
+/// </summary>
+/// <param name="Phrases">What a person might say. "{game}" stands for the game's name.</param>
+/// <param name="ConfirmFirst">True when running it could throw away a game in progress.</param>
+public sealed record GameCommand(string Id, string Label, IReadOnlyList<string> Phrases, bool ConfirmFirst = false);
+
+/// <summary>A game the platform can host. Adding a game means implementing this and registering it.</summary>
+public interface IGame
+{
+    /// <summary>Stable, lower-case id. Saved sessions are stored under it, so never change it.</summary>
+    string Id { get; }
+
+    string Name { get; }
+
+    string Description { get; }
+
+    /// <summary>
+    /// Razor component that draws the game. It takes a string parameter "State" (what
+    /// <see cref="IGameSession.Save"/> returned) and an optional RenderFragment "Controls".
+    /// The phone and the TV both use it.
+    /// </summary>
+    Type BoardView { get; }
+
+    /// <summary>Stylesheet for <see cref="BoardView"/>, relative to the site root.</summary>
+    string StyleSheet { get; }
+
+    IGameSession NewSession();
+
+    /// <summary>Rebuilds a session, or returns null when the saved state is not valid.</summary>
+    IGameSession? Restore(string state);
+}
+
+/// <summary>One play-through of a game.</summary>
+public interface IGameSession
+{
+    /// <summary>The game's own commands that can run now. Reset, exit and sessions belong to the platform.</summary>
+    IReadOnlyList<GameCommand> Commands { get; }
+
+    /// <summary>False for an untouched session, which there is no harm in replacing.</summary>
+    bool HasProgress { get; }
+
+    bool IsOver { get; }
+
+    /// <summary>Short progress text, such as "23 of 90 picked".</summary>
+    string Summary { get; }
+
+    /// <summary>Runs one of <see cref="Commands"/> and returns the words to speak, if any.</summary>
+    string? Run(string commandId);
+
+    /// <summary>The whole session as text. It is saved, and sent to the TV.</summary>
+    string Save();
+}

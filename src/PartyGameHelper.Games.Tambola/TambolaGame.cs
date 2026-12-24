@@ -1,0 +1,20 @@
+using PartyGameHelper.Core;
+
+namespace PartyGameHelper.Games.Tambola;
+
+public sealed class TambolaGame : IGame
+{
+    public string Id => "tambola";
+
+    public string Name => "Tambola";
+
+    public string Description => "Picks the numbers from 1 to 90 at random and shows them on the board.";
+
+    public Type BoardView => typeof(TambolaBoard);
+
+    public string StyleSheet => "_content/PartyGameHelper.Games.Tambola/tambola.css";
+
+    public IGameSession NewSession() => new TambolaSession();
+
+    public IGameSession? Restore(string state) => TambolaSession.Restore(state);
+}

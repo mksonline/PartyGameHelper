@@ -1,0 +1,115 @@
+.tambola {
+    height: 100%;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    gap: .75rem;
+    padding: .75rem clamp(.5rem, 4vw, 1rem);
+}
+
+/* A picked number is a coin standing in the board. One not yet picked is the hole it will go in. */
+.tambola-coin {
+    --size: 1em;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 28%, #ffd676 0 18%, var(--marigold) 62%);
+    color: var(--marigold-ink);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    box-shadow:
+        inset 0 0 0 .1em #ffdd8c,
+        inset 0 0 0 .16em #d98a08,
+        0 .13em 0 var(--marigold-deep),
+        0 .24em .22em rgb(15 0 30 / .6);
+}
+
+.tambola-hole {
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--hole);
+    color: var(--quiet);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    box-shadow: inset 0 .12em .16em rgb(0 0 0 / .75), 0 .05em 0 #5b2a8b;
+}
+
+.tambola-big, .tambola-current {
+    background: radial-gradient(circle at 50% 26%, #ff6ea4 0 14%, var(--rani) 60%);
+    color: #fff;
+    box-shadow:
+        inset 0 0 0 .07em #fff,
+        inset 0 0 0 .12em var(--rani-deep),
+        0 .09em 0 var(--rani-deep),
+        0 .18em .2em rgb(15 0 30 / .6);
+}
+
+.tambola-now { display: flex; align-items: center; gap: 1.1rem; }
+
+.tambola-big {
+    flex: none;
+    width: 1.85em;
+    aspect-ratio: 1;
+    font-size: min(21vw, 11vh, 9rem);
+    padding-top: .06em;
+    animation: tambola-land .55s cubic-bezier(.2, .8, .3, 1.15);
+}
+
+.tambola-empty {
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--hole);
+    color: var(--quiet);
+    box-shadow: inset 0 .08em .1em rgb(0 0 0 / .7);
+    animation: none;
+}
+.tambola-empty span { font-size: .4em; font-weight: 700; }
+
+.tambola-side { min-width: 0; }
+.tambola-count { font-size: 1.25rem; font-weight: 700; }
+.tambola-recent { display: flex; gap: .3em; margin-top: .35rem; font-size: clamp(1.25rem, 6vw, 1.75rem); min-height: 1.8em; }
+.tambola-recent li { width: 1.7em; height: 1.7em; padding-top: .08em; }
+
+.tambola-tray { container-type: size; display: grid; place-items: center; }
+
+.tambola-grid {
+    --cell: min(10cqw, 11.11cqh);
+    display: grid;
+    grid-template-columns: repeat(10, var(--cell));
+    grid-auto-rows: var(--cell);
+    font-size: calc(var(--cell) * .54);
+}
+.tambola-grid li { margin: 5%; padding-top: .1em; }
+.tambola-grid .tambola-current { z-index: 1; transform: scale(1.18); }
+
+@keyframes tambola-land {
+    from { transform: translateY(-35%) rotateX(80deg) scale(1.25); }
+}
+
+@media (orientation: landscape) {
+    .tambola {
+        grid-template: minmax(0, 1fr) auto / minmax(15rem, 27%) minmax(0, 1fr);
+        gap: .75rem 1.5rem;
+    }
+    .tambola-tray { grid-area: 1 / 2 / 3 / 3; }
+    .tambola-now { flex-direction: column; justify-content: center; text-align: center; gap: 4vh; }
+    .tambola-big { font-size: min(13vw, 25vh); }
+    .tambola-count { font-size: max(1.125rem, min(2vw, 3.6vh)); }
+    .tambola-recent { justify-content: center; font-size: max(1.1rem, min(2.4vw, 4.4vh)); }
+}
+
+@media (orientation: landscape) and (max-height: 30rem) {
+    .tambola { padding-block: .35rem; }
+    .tambola-now { flex-direction: row; gap: .8rem; text-align: left; }
+    .tambola-big { font-size: min(9vw, 21vh); }
+    .tambola-recent { justify-content: flex-start; flex-wrap: wrap; font-size: 1.05rem; max-width: 4.2em; }
+}
+
+/* Browsers from before late 2022 can't measure the tray, so size the board from the screen. */
+@supports not (container-type: size) {
+    .tambola-grid { --cell: min(9vw, 5.4vh); }
+    @media (orientation: landscape) { .tambola-grid { --cell: min(6.4vw, 8.6vh); } }
+}

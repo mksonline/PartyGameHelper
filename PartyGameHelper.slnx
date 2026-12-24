@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PartyGameHelper.Core/PartyGameHelper.Core.csproj" />
+    <Project Path="src/PartyGameHelper.Games.Tambola/PartyGameHelper.Games.Tambola.csproj" />
+    <Project Path="src/PartyGameHelper.Server/PartyGameHelper.Server.csproj" />
+    <Project Path="src/PartyGameHelper.UI/PartyGameHelper.UI.csproj" />
+    <Project Path="src/PartyGameHelper.Web/PartyGameHelper.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PartyGameHelper.Tests/PartyGameHelper.Tests.csproj" />
+  </Folder>
+</Solution>

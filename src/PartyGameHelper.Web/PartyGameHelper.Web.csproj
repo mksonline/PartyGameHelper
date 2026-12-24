@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Plain file names, so that the same index.html works from the server and from any static host. -->
+    <WasmFingerprintAssets>false</WasmFingerprintAssets>
+    <!-- Nothing here depends on a culture, and leaving that data out makes the first load smaller. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.16" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PartyGameHelper.UI\PartyGameHelper.UI.csproj" />
+    <ProjectReference Include="..\PartyGameHelper.Games.Tambola\PartyGameHelper.Games.Tambola.csproj" />
+  </ItemGroup>
+
+</Project>

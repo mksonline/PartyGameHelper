@@ -150,11 +150,11 @@ public static partial class ScoreBoardWords
         }
 
         // The same sound first. Otherwise the 6 of "Prasoon 6" could pass for one wrong letter in a longer name.
-        foreach (var alike in new Func<string, string, bool>[] { (name, said) => name == said && name.Length > 1, SoundsAlike })
+        foreach (var alike in new Func<string, string, bool>[] { (name, said) => name == said && name.Length > 1, SoundsAlike, SameConsonants })
         {
             foreach (var length in lengths)
             {
-                if (alike == SoundsAlike && words[1..length].Any(w => Number([w], 0) is not null))
+                if (length > 1 && words[1..length].Any(w => Number([w], 0) is not null))
                     continue;
 
                 var said = Sound(string.Concat(words[..length]));
@@ -528,6 +528,13 @@ public static partial class ScoreBoardWords
         var start = name.Zip(said).TakeWhile(pair => pair.First == pair.Second).Count();
         var (a, b) = (name[start..], said[start..]);
         return a.Length == b.Length ? a[1..] == b[1..] : a.Length > b.Length ? a[1..] == b : a == b[1..];
+    }
+
+    /// <summary>"Prasun" is often heard as "person". Only for names with enough consonants to tell them apart.</summary>
+    private static bool SameConsonants(string name, string said)
+    {
+        static string Consonants(string sound) => string.Concat(sound.Where(c => !"aeiou".Contains(c)));
+        return Consonants(name) is { Length: > 3 } consonants && name[0] == said[0] && consonants == Consonants(said);
     }
 
     /// <summary>Hindi and other scripts write vowels as marks, which are not letters.</summary>

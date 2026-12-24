@@ -605,6 +605,8 @@ public class WaysToSayItTests
     [InlineData("Seema and Prasun got 5 each", "Prasun 5,5;Seema 2,5;Manish 4,6")]
     [InlineData("Seema and Prasun both got 5", "Prasun 5,5;Seema 2,5;Manish 4,6")]
     [InlineData("Prasoon 6", "Prasun 5,6")]
+    [InlineData("person 6", "Prasun 5,6")]
+    [InlineData("Person, round 1, 9", "Prasun 9,3")]
     [InlineData("Seema 5, Seema 5", "Seema 2,5")]
     public async Task Score_board_more_changes(string said, string expected)
     {
@@ -689,7 +691,7 @@ public class WaysToSayItTests
             "Prasun will be back in 5 minutes", "Seema go next", "who is hungry", "add more ice", "add sugar", "put it in", "put milk in", "remove your shoes",
             "Manish turned 30", "one more round of drinks", "call Manish at 5", "Prasun don't cheat", "take Seema home", "Seema left her phone", "she is joining",
             "he wants to play", "Everyone is joining", "Seema and Manish have 2 kids", "Prasun is 40 and Seema is 38", "go on", "keep going", "I am leaving",
-            "tell everyone dinner is ready", "everyone wants 5", "everybody have 2 samosas", "all 5 of us are here", "both of you come here", "can you join", "let me play", "the music will play", "my name is Raj", "Raj will play cricket", "who left", "who left the door open", "any biscuits left", "the winner takes it all", "add salt and pepper", "round of applause", "I didn't hear the next question", "I missed the next round", "number", "Prasun and Seema are number 1",
+            "tell everyone dinner is ready", "everyone wants 5", "everybody have 2 samosas", "all 5 of us are here", "both of you come here", "can you join", "let me play", "the music will play", "my name is Raj", "Raj will play cricket", "who left", "who left the door open", "any biscuits left", "the winner takes it all", "add salt and pepper", "that person is tall", "one person is missing", "who is that person", "round of applause", "I didn't hear the next question", "I missed the next round", "number", "Prasun and Seema are number 1",
         ])
         {
             var host = await Playing(game, state);

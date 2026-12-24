@@ -135,13 +135,19 @@ window.partyVoice = (function () {
         return at + lasts - context.currentTime;
     }
 
+    // Browsers stay silent until this runs in a tap. An iPhone also interrupts the sound, for example for a call.
+    function unlock() {
+        var Context = window.AudioContext || window.webkitAudioContext;
+        if (!context && Context) context = new Context();
+        if (context && context.state !== 'running') context.resume();
+    }
+
     // Returns how long the sound takes, in milliseconds.
     function play(reaction) {
-        var Context = window.AudioContext || window.webkitAudioContext;
-        if (!Context || !SOUNDS[reaction.sound]) return 0;
+        if (!SOUNDS[reaction.sound]) return 0;
         try {
-            context = context || new Context();
-            if (context.state === 'suspended') context.resume();
+            unlock();
+            if (!context) return 0;
             output = context.createGain();
             output.gain.value = 0.35;
             output.connect(context.destination);
@@ -194,6 +200,7 @@ window.partyVoice = (function () {
 
     return {
         hush: hush,
+        unlock: unlock,
 
         // The sound, then the short word in the character's voice, then the words themselves in the normal voice.
         speak: function (words, reaction) {

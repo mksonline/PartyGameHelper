@@ -214,6 +214,44 @@ public class GameHostTests
     }
 
     [Fact]
+    public async Task Turning_the_sound_off_stops_the_words_being_spoken_here_and_on_the_tv()
+    {
+        var host = await NewHost();
+        var tv = new Tv { Speaks = true };
+        await host.ConnectScreenAsync(tv);
+        await host.RunAsync("start-new");
+        Assert.True(host.IsSpeaking);
+
+        await host.SetMutedAsync(true);
+        Assert.False(host.IsSpeaking);
+        Assert.True(_announcer.Stopped);
+        // Empty words cut off the words that the TV is speaking.
+        Assert.Equal("", tv.Updates[^1].Announcement);
+    }
+
+    [Fact]
+    public async Task Back_goes_one_step_back_until_the_page_with_all_games()
+    {
+        var host = await NewHost();
+        Assert.False(await host.BackAsync());
+
+        await host.RunAsync("choose-tambola");
+        await host.RunAsync("start-new");
+        Assert.True(await host.BackAsync());
+        Assert.Equal(PlatformCommands.Exit, host.Asking);
+        Assert.True(await host.BackAsync());
+        Assert.Null(host.Asking);
+        Assert.NotNull(host.Session);
+
+        await host.RunAsync("exit");
+        await host.RunAsync("yes");
+        await host.RunAsync("choose-tambola");
+        Assert.True(await host.BackAsync());
+        Assert.False(host.IsChosen);
+        Assert.False(await host.BackAsync());
+    }
+
+    [Fact]
     public async Task Winners_are_spoken_saved_and_read_back()
     {
         var host = await NewHost();
@@ -283,7 +321,13 @@ public class GameHostTests
             return Task.CompletedTask;
         }
 
-        public Task StopAsync() => Task.CompletedTask;
+        public bool Stopped { get; private set; }
+
+        public Task StopAsync()
+        {
+            Stopped = true;
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class Tv : IGameScreen

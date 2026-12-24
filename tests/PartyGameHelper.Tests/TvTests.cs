@@ -85,6 +85,13 @@ public class TvTests(WebApplicationFactory<Program> server) : IClassFixture<WebA
         var reacting = await Next(tv);
         Assert.Equal(reaction, reacting.Reaction);
         Assert.Contains(reaction.Words, reacting.Burst);
+
+        // A TV that connects again must not play the reaction again.
+        await using var again = Watch(code, sound: false, stop.Token);
+        var caughtUp = await Next(again);
+        Assert.Null(caughtUp.Reaction);
+        Assert.Equal("", caughtUp.Burst);
+
         var tooLong = reaction with { Words = new('a', 41) };
         Assert.Equal(HttpStatusCode.BadRequest, (await _http.PutAsJsonAsync($"/api/screens/{code}", new ScreenUpdate("score-board", null, null, Reaction: tooLong))).StatusCode);
     }
@@ -121,6 +128,56 @@ public class TvTests(WebApplicationFactory<Program> server) : IClassFixture<WebA
         Assert.Equal(HttpStatusCode.BadRequest, (await Press(code, "a%0Ab")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Press("ZZZZZ", "pick-next")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _http.GetAsync("/api/screens/ZZZZZ/commands")).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_phone_listens_again_when_the_connection_goes_quiet()
+    {
+        // A phone that slept can hold a connection that the server has long forgotten.
+        var server = new SilentServer();
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var tv = new TvScreen(new HttpClient(server) { BaseAddress = new("http://tv.test/") }, "ABCDE") { LongestSilence = TimeSpan.FromMilliseconds(50) };
+        var listening = tv.ListenAsync(_ => Task.CompletedTask, stop.Token);
+        while (server.Connections < 2 && !stop.IsCancellationRequested)
+            await Task.Delay(20);
+
+        Assert.True(server.Connections >= 2);
+        await stop.CancelAsync();
+        await listening;
+    }
+
+    [Fact]
+    public async Task A_tv_that_stopped_answering_holds_up_the_game_only_once()
+    {
+        var tv = new TvScreen(new HttpClient(new HangingServer()) { BaseAddress = new("http://tv.test/") }, "ABCDE")
+            { Patience = TimeSpan.FromMilliseconds(600), PatienceAfterFailure = TimeSpan.FromMilliseconds(50) };
+        var update = new ScreenUpdate("tambola", "4", "hello");
+        Assert.False(await tv.ShowAsync(update));
+        Assert.Equal(TvState.NotAnswering, tv.State);
+
+        var again = System.Diagnostics.Stopwatch.StartNew();
+        Assert.False(await tv.ShowAsync(update));
+        Assert.True(again.ElapsedMilliseconds < 500, $"Took {again.ElapsedMilliseconds} ms");
+    }
+
+    private sealed class SilentServer : HttpMessageHandler
+    {
+        public int Connections { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken stop)
+        {
+            Connections++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new System.IO.Pipelines.Pipe().Reader.AsStream()) });
+        }
+    }
+
+    private sealed class HangingServer : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken stop)
+        {
+            await Task.Delay(Timeout.Infinite, stop);
+            throw new InvalidOperationException();
+        }
     }
 
     private Task<HttpResponseMessage> Press(string code, string id) => _http.PostAsync($"/api/screens/{code}/commands/{id}", null);

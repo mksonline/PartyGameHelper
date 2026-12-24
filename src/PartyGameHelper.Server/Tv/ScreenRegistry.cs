@@ -65,7 +65,7 @@ public sealed class TvLink(string code, TimeProvider clock)
         lock (_lock)
         {
             LastUsed = _clock.GetUtcNow();
-            _latest = update with { Announcement = null };
+            _latest = update with { Announcement = null, Reaction = null };
             foreach (var watcher in _watchers.Keys)
                 watcher.Writer.TryWrite(update);
         }

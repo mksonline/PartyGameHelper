@@ -16,6 +16,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<GameServer, HomeGameServer>();
         builder.Services.AddSingleton<ISessionStore, DeviceSessionStore>();
         builder.Services.AddSingleton<PageSounds>();
+        builder.Services.AddSingleton<BackButton>();
         builder.Services.AddSingleton<IAnnouncer, DeviceAnnouncer>();
         builder.Services.AddSingleton<IAppCloser, DeviceAppCloser>();
         builder.Services.AddSingleton<IVoiceInput, DeviceVoiceInput>();

@@ -29,7 +29,7 @@ public interface IAppCloser
 
 /// <summary>What a second screen, such as a TV, needs in order to show the game.</summary>
 /// <param name="State">The session as saved text, or null when no session is open.</param>
-/// <param name="Announcement">Words to speak, or null for silence.</param>
+/// <param name="Announcement">Words to speak, null for none, or empty to cut off the words being spoken.</param>
 /// <param name="Commands">Ids of the commands that can run now, for a screen that has buttons.</param>
 /// <param name="Question">The question waiting for a yes or a no, or null.</param>
 /// <param name="Reaction">The cartoon reaction to show, and to play before the announcement unless that is null. Null for none.</param>

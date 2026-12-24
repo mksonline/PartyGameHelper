@@ -1,5 +1,6 @@
 @inject GameHost Host
 @inject GameServer Server
+@inject ISessionStore Store
 
 <Sheet Title="Show on TV" OnClose="OnClose">
     @if (_serverThere is null)
@@ -58,6 +59,8 @@
     private const string NoAnswer =
         "Nothing answers there. Check that the game server is running, that this phone is on the same Wi-Fi, and that the computer's firewall allows it.";
 
+    private const string CodeKey = "tv-code";
+
     private bool? _serverThere;
     private string _code = "";
     private string _address = "";
@@ -68,7 +71,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _code = (Host.Screen as TvScreen)?.Code ?? "";
+        _code = (Host.Screen as TvScreen)?.Code ?? await LastCode();
         _address = Server.Http?.BaseAddress?.Authority ?? "";
         _serverThere = await IsServerThere();
         if (_serverThere is false && _address.Length > 0)
@@ -104,6 +107,7 @@
 
         if (tv.State == TvState.Connected)
         {
+            await Remember(tv.Code);
             await OnClose.InvokeAsync();
             return;
         }
@@ -112,6 +116,31 @@
         _problem = tv.State == TvState.UnknownCode
             ? "No TV is showing that code. Check it and try again."
             : "The TV isn't answering. Reload the page on the TV and try again.";
+    }
+
+    // A phone often reloads the page during a party, and the TV still shows the same code then.
+    private async Task<string> LastCode()
+    {
+        try
+        {
+            return await Store.LoadAsync(CodeKey) ?? "";
+        }
+        catch (Exception)
+        {
+            return ""; // Storage can be blocked. The code can still be typed.
+        }
+    }
+
+    private async Task Remember(string code)
+    {
+        try
+        {
+            await Store.SaveAsync(CodeKey, code);
+        }
+        catch (Exception)
+        {
+            // It only has to be typed again.
+        }
     }
 
     private Task Disconnect() => Host.ConnectScreenAsync(null);

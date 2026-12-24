@@ -5,6 +5,7 @@
 @inject IJSRuntime Js
 @inject IEnumerable<IAppCloser> Closers
 @inject IEnumerable<PageSounds> Sounds
+@inject IEnumerable<BackButton> BackButtons
 
 @foreach (var game in Host.Games)
 {
@@ -34,7 +35,7 @@
         <button type="button" class="tool tool-mic @(Voice.IsOn ? "is-on" : "")" aria-label="Voice commands" aria-pressed="@(Voice.IsOn ? "true" : "false")" @onclick="() => Voice.SetAsync(!Voice.IsOn)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" /><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3" /></svg>
         </button>
-        <button type="button" class="tool" aria-label="@(Host.Muted ? "Turn sound on" : "Turn sound off")" @onclick="() => Host.Muted = !Host.Muted">
+        <button type="button" class="tool" aria-label="@(Host.Muted ? "Turn sound on" : "Turn sound off")" @onclick="() => Host.SetMutedAsync(!Host.Muted)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
                 <path d="M3 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" />
                 @if (Host.Muted)
@@ -80,7 +81,12 @@
     }
     else if (VoiceNotice is { } voiceNotice)
     {
-        <p class="notice" role="status">@voiceNotice</p>
+        <p class="notice @(Voice.Problem is null ? "" : "notice-act")" role="status">@voiceNotice
+            @if (Voice.Problem is not null)
+            {
+                <button type="button" @onclick="() => Voice.SetAsync(false)">OK</button>
+            }
+        </p>
     }
 
     @if (Host.Session is { } session)
@@ -175,7 +181,7 @@
     private Reaction? _burst;
     private object _burstKey = new();
     private string? _scoreNote;
-    private bool _ready, _awake, _tvOpen, _scoreOpen, _canFullScreen, _fullScreen;
+    private bool _ready, _awake, _tvOpen, _scoreOpen, _canFullScreen, _fullScreen, _guarded;
 
     private TvScreen? Tv => Host.Screen as TvScreen;
 
@@ -212,17 +218,28 @@
         _canFullScreen = await Js.InvokeAsync<bool>("partyGameHelper.canFullScreen");
         _self = DotNetObjectReference.Create(this);
         await Js.InvokeVoidAsync("partyGameHelper.onFullScreenChange", _self);
+        if (BackButtons.FirstOrDefault() is { } button)
+            button.Pressed = GoBackOnDevice;
+        else
+            await Js.InvokeVoidAsync("partyGameHelper.onBack", _self);
     }
 
     // A session can also start by voice or from the TV, so this follows the session and not the buttons.
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         var playing = Host.Session is not null;
-        if (_awake == playing)
-            return;
+        if (_awake != playing)
+        {
+            _awake = playing;
+            await Js.InvokeVoidAsync("partyGameHelper.keepAwake", playing);
+        }
 
-        _awake = playing;
-        await Js.InvokeVoidAsync("partyGameHelper.keepAwake", playing);
+        var canGoBack = playing || Host.IsChosen || _tvOpen;
+        if (_guarded != canGoBack && _self is not null && !BackButtons.Any())
+        {
+            _guarded = canGoBack;
+            await Js.InvokeVoidAsync("partyGameHelper.guardBack", canGoBack);
+        }
     }
 
     private static string Loss(IGameSession session) => session is IScoreKeeper { Wins.Count: > 0 }
@@ -301,6 +318,16 @@
     }
 
     private async Task ToggleFullScreen() => await Js.InvokeVoidAsync("partyGameHelper.toggleFullScreen");
+
+    private async Task<bool> GoBackOnDevice()
+    {
+        var went = false;
+        await InvokeAsync(async () => went = await Js.InvokeAsync<bool>("partyGameHelper.closeSheet") || await GoBack());
+        return went;
+    }
+
+    [JSInvokable]
+    public Task<bool> GoBack() => Host.BackAsync();
 
     [JSInvokable]
     public void FullScreenChanged(bool on)

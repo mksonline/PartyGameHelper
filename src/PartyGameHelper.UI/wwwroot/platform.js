@@ -134,6 +134,37 @@ window.partyGameHelper = {
     onFullScreenChange: page => document.addEventListener('fullscreenchange',
         () => page.invokeMethodAsync('FullScreenChanged', !!document.fullscreenElement)),
 
+    // A step back in the browser closes a dialog, or goes one step back in the app. The browser keeps one extra step in
+    // its history for that while there is somewhere to go back to.
+    onBack(page) {
+        addEventListener('popstate', async () => {
+            if (this.leaving) {
+                this.leaving = false;
+                return this.guardBack(this.wantGuard);
+            }
+            if (!this.guarded) return;
+            this.guarded = false;
+            this.closeSheet() || await page.invokeMethodAsync('GoBack');
+            this.guardBack(this.wantGuard);
+        });
+    },
+    guardBack(on) {
+        this.wantGuard = on;
+        if (on === !!this.guarded || this.leaving) return;
+        this.guarded = on;
+        if (on) history.pushState(null, '');
+        else {
+            this.leaving = true;
+            history.back();
+        }
+    },
+    // Closes the dialog on top, as a tap outside it does. Returns false when there is none.
+    closeSheet() {
+        const sheet = [...document.querySelectorAll('.sheet-back')].pop();
+        sheet?.click();
+        return !!sheet;
+    },
+
     // Browsers let go of the screen when the app is hidden, so take hold again when it returns.
     async keepAwake(on) {
         this.wantAwake = on;
@@ -154,7 +185,8 @@ addEventListener('pointerdown', e => {
     e.target.closest?.('[data-hold]')?.setPointerCapture(e.pointerId);
 });
 
-// iPhones only allow speech that starts from a tap, so the first tap unlocks it.
-addEventListener('pointerdown', () => {
+// iPhones only allow sound that starts from a tap, so the first tap unlocks it. A finger going down isn't a tap yet.
+addEventListener('click', () => {
+    try { partyVoice.unlock(); } catch { }
     if ('speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
-}, { once: true });
+}, { once: true, capture: true });

@@ -13,6 +13,9 @@ Find your computer's address on the home Wi-Fi, such as 192.168.1.20. Your firew
 - Phone, iPhone or Android: open `http://192.168.1.20:5168`
 - TV: open `http://192.168.1.20:5168/tv` in its browser. On the phone, choose **Show on TV** and type the code.
   The TV's buttons work with the arrow keys and OK on a remote. The phone runs every press, so keep the game open on it.
+  If the phone's page is loaded again, choose **Show on TV** again. It remembers the code.
+
+The phone's back button or gesture closes a dialog, asks to leave a game, or goes back to all games.
 
 Run the tests with `dotnet test`.
 

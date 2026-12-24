@@ -30,6 +30,7 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     private CancellationTokenSource? _screenListening;
     private readonly CartoonCast _cast = new();
     private int _speaking;
+    private bool _screenSpeaks;
 
     public IReadOnlyList<IGame> Games { get; } = games.ToList();
 
@@ -68,6 +69,7 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     /// </summary>
     public Func<CancellationToken, Task>? BetweenParts { get; set; }
 
+    /// <summary>True for no sound. While the app is in use, change it with <see cref="SetMutedAsync"/>.</summary>
     public bool Muted { get; set; }
 
     /// <summary>The TV that follows the game, if one is connected.</summary>
@@ -263,11 +265,41 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         return announcement;
     }
 
-    /// <summary>Stops speaking on this device, so that a person can be heard.</summary>
+    /// <summary>Turns the sound off or on. Turning it off also cuts short what is being spoken.</summary>
+    public async Task SetMutedAsync(bool muted)
+    {
+        Muted = muted;
+        if (muted)
+            await HushAsync();
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// What a phone's back button or gesture does: closes the question, asks to leave the game, or goes back to the page
+    /// with all games. Returns false on that page, where back leaves the app.
+    /// </summary>
+    public async Task<bool> BackAsync()
+    {
+        var command = Asking is not null ? PlatformCommands.No
+            : Session is not null ? PlatformCommands.Exit
+            : IsChosen ? PlatformCommands.AllGames
+            : null;
+        if (command is null)
+            return false;
+
+        await RunAsync(command.Id);
+        return true;
+    }
+
+    /// <summary>Stops speaking, here and on the TV, so that a person can be heard.</summary>
     public async Task HushAsync()
     {
         StopReading();
         _utterance?.Cancel();
+
+        // Not awaited, because a TV that has gone would keep the person waiting.
+        if (_screenSpeaks)
+            _ = ShowOnScreenAsync("", null);
         try
         {
             await announcer.StopAsync();
@@ -424,15 +456,15 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
             Changed?.Invoke();
         }
 
-        var screenSpeaks = false;
-
-        if (Screen is { } screen)
-            screenSpeaks = await screen.ShowAsync(new(
-                Game.Id, Session?.Save(), words, [.. Commands.Select(c => c.Id)], Asking?.Question, reaction, Scene));
-
+        _screenSpeaks = await ShowOnScreenAsync(words, reaction);
         stop.ThrowIfCancellationRequested();
-        return words is null ? Task.CompletedTask : SpeakAsync(words, screenSpeaks, reaction);
+        return words is null ? Task.CompletedTask : SpeakAsync(words, _screenSpeaks, reaction);
     }
+
+    /// <summary>Returns true if the TV speaks the words.</summary>
+    private async Task<bool> ShowOnScreenAsync(string? words, Reaction? reaction) =>
+        Screen is { } screen && await screen.ShowAsync(new(
+            Game.Id, Session?.Save(), words, [.. Commands.Select(c => c.Id)], Asking?.Question, reaction, Scene));
 
     private async Task SpeakAsync(string words, bool onScreen, Reaction? reaction)
     {

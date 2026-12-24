@@ -13,6 +13,12 @@ public class ScoreKeeperTests
     [InlineData("Manish has won the bottom line", "Manish completed third row")]
     [InlineData("Full house goes to Seema and Raj", "Seema and Raj completed full house")]
     [InlineData("the winner of early 5 is Asha O'Brien", "Asha O'Brien completed early five")]
+    [InlineData("Raj completed the second full house", "Raj completed second full house")]
+    [InlineData("Raj got first full house", "Raj completed full house")]
+    [InlineData("Raj's got the full house", "Raj completed full house")]
+    [InlineData("Seema has completed the first line of the ticket", "Seema completed first row")]
+    [InlineData("Seema has won early five prize", "Seema completed early five")]
+    [InlineData("and the full house goes to Seema", "Seema completed full house")]
     [InlineData("Raj won the lucky star", "Raj won the lucky star")]
     [InlineData("Prasun completed 4 corners Seema completed first row", "Prasun completed 4 corners Seema completed first row")]
     public void Writes_a_standard_sentence(string said, string saved) => Assert.Equal(saved, TambolaScore.Write([said], out _));
@@ -73,6 +79,8 @@ public class ScoreKeeperTests
     [InlineData("can you tell me the names of all the winners", "Prasun completed four corners. Seema completed first row. Manish completed second row.")]
     [InlineData("What's the score?", "Prasun completed four corners. Seema completed first row. Manish completed second row.")]
     [InlineData("who completed the 1st row", "Seema completed first row.")]
+    [InlineData("who's the winner of first row", "Seema completed first row.")]
+    [InlineData("who got second full house", "Nobody has completed second full house yet.")]
     [InlineData("has anyone won full house", "Nobody has completed full house yet.")]
     [InlineData("what did Prasun win", "Prasun completed four corners.")]
     public void Says_who_won_what(string question, string answer) => Assert.Equal([answer], TambolaScore.Answer(question, Wins)!);

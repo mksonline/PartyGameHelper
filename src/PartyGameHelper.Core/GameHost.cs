@@ -30,6 +30,7 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     private CancellationTokenSource? _screenListening;
     private readonly CartoonCast _cast = new();
     private int _speaking;
+    private bool _screenSpeaks;
 
     public IReadOnlyList<IGame> Games { get; } = games.ToList();
 
@@ -68,6 +69,7 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     /// </summary>
     public Func<CancellationToken, Task>? BetweenParts { get; set; }
 
+    /// <summary>True for no sound. While the app is in use, change it with <see cref="SetMutedAsync"/>.</summary>
     public bool Muted { get; set; }
 
     /// <summary>The TV that follows the game, if one is connected.</summary>
@@ -144,29 +146,53 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         }
     }
 
-    /// <summary>Runs the command, or answers the question, in the words. In-app listening calls this.</summary>
+    /// <summary>
+    /// Runs the command, or answers the question, in the words. In-app listening calls this. People word things in their
+    /// own way, so each step tries every reading of the sentence.
+    /// </summary>
     public async Task<CommandOutcome> HearAsync(string words)
     {
-        if (PhraseMatcher.Match(words, PlatformCommands.Names(Game), Commands) is { } command)
-            return await RunAsync(command.Id);
-
-        // On the home screen, "start Tambola" also works while another game is chosen.
-        if (Session is null && Games.FirstOrDefault(g => PhraseMatcher.Match(words, PlatformCommands.Names(g), [PlatformCommands.OpenLast, PlatformCommands.StartNew]) is not null) is { } named)
+        var names = PlatformCommands.Names(Game);
+        var readings = Speech.Readings(words, names);
+        foreach (var reading in Speech.SaysMissed(words) ? [] : readings)
         {
-            Select(named);
-            if (PhraseMatcher.Match(words, PlatformCommands.Names(named), Commands) is { } start)
-                return await RunAsync(start.Id);
+            if (PhraseMatcher.Match(reading, names, Commands) is { } command)
+                return await RunAsync(command.Id);
         }
 
-        if (Session is not null && await ChangeAsync(session => session.Hear(words)) is not null)
-            return new(CommandResult.Done);
+        if (Asking is not null && Speech.YesOrNo(words) is { } yes)
+            return await RunAsync(yes ? PlatformCommands.Yes.Id : PlatformCommands.No.Id);
 
-        if (Session?.Answer(words) is not { Count: > 0 } answer)
-            return new(CommandResult.NotAvailable);
+        // On the home screen, "start Tambola" and "Tambola, start new session" also work while another game is chosen.
+        if (Session is null)
+        {
+            foreach (var game in Games.Where(g => g != Game))
+            {
+                var called = PlatformCommands.Names(game);
+                foreach (var reading in Speech.Readings(words, called))
+                {
+                    if (PhraseMatcher.Match(reading, called, [PlatformCommands.OpenLast, PlatformCommands.StartNew]) is not { } start)
+                        continue;
 
-        // Not awaited, because a long answer takes minutes.
-        _ = ReadAsync(answer, Session.SceneFor(words), Session.TakeMoment());
-        return new(CommandResult.Answered);
+                    Select(game);
+                    return await RunAsync(start.Id);
+                }
+            }
+        }
+
+        foreach (var reading in readings)
+        {
+            if (Session is not null && await ChangeAsync(session => session.Hear(reading)) is not null)
+                return new(CommandResult.Done);
+            if (Session?.Answer(reading) is not { Count: > 0 } answer)
+                continue;
+
+            // Not awaited, because a long answer takes minutes.
+            _ = ReadAsync(answer, Session.SceneFor(reading), Session.TakeMoment());
+            return new(CommandResult.Answered);
+        }
+
+        return new(CommandResult.NotAvailable);
     }
 
     /// <summary>
@@ -263,11 +289,41 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         return announcement;
     }
 
-    /// <summary>Stops speaking on this device, so that a person can be heard.</summary>
+    /// <summary>Turns the sound off or on. Turning it off also cuts short what is being spoken.</summary>
+    public async Task SetMutedAsync(bool muted)
+    {
+        Muted = muted;
+        if (muted)
+            await HushAsync();
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// What a phone's back button or gesture does: closes the question, asks to leave the game, or goes back to the page
+    /// with all games. Returns false on that page, where back leaves the app.
+    /// </summary>
+    public async Task<bool> BackAsync()
+    {
+        var command = Asking is not null ? PlatformCommands.No
+            : Session is not null ? PlatformCommands.Exit
+            : IsChosen ? PlatformCommands.AllGames
+            : null;
+        if (command is null)
+            return false;
+
+        await RunAsync(command.Id);
+        return true;
+    }
+
+    /// <summary>Stops speaking, here and on the TV, so that a person can be heard.</summary>
     public async Task HushAsync()
     {
         StopReading();
         _utterance?.Cancel();
+
+        // Not awaited, because a TV that has gone would keep the person waiting.
+        if (_screenSpeaks)
+            _ = ShowOnScreenAsync("", null);
         try
         {
             await announcer.StopAsync();
@@ -424,15 +480,15 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
             Changed?.Invoke();
         }
 
-        var screenSpeaks = false;
-
-        if (Screen is { } screen)
-            screenSpeaks = await screen.ShowAsync(new(
-                Game.Id, Session?.Save(), words, [.. Commands.Select(c => c.Id)], Asking?.Question, reaction, Scene));
-
+        _screenSpeaks = await ShowOnScreenAsync(words, reaction);
         stop.ThrowIfCancellationRequested();
-        return words is null ? Task.CompletedTask : SpeakAsync(words, screenSpeaks, reaction);
+        return words is null ? Task.CompletedTask : SpeakAsync(words, _screenSpeaks, reaction);
     }
+
+    /// <summary>Returns true if the TV speaks the words.</summary>
+    private async Task<bool> ShowOnScreenAsync(string? words, Reaction? reaction) =>
+        Screen is { } screen && await screen.ShowAsync(new(
+            Game.Id, Session?.Save(), words, [.. Commands.Select(c => c.Id)], Asking?.Question, reaction, Scene));
 
     private async Task SpeakAsync(string words, bool onScreen, Reaction? reaction)
     {

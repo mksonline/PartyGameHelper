@@ -1,12 +1,16 @@
 @* Corrects a name that was misheard, or takes the player off the board. *@
 
 <Sheet Title="@Name" OnClose="OnClose">
-    <form @onsubmit="() => OnRename.InvokeAsync(_newName)">
+    <form @onsubmit="Rename">
         <label for="new-name">Correct the name</label>
         <div class="typed">
             <input id="new-name" class="plain" autocomplete="off" maxlength="@Player.LongestName" @bind="_newName" @bind:event="oninput" />
             <button type="submit" class="key">Save</button>
         </div>
+        @if (_problem is not null)
+        {
+            <p class="problem" role="alert">@_problem</p>
+        }
     </form>
     <div class="sheet-keys">
         <button type="button" class="key" @onclick="OnRemove">Remove player</button>
@@ -16,11 +20,22 @@
 
 @code {
     private string _newName = "";
+    private string? _problem;
 
     [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<Player> Players { get; set; } = [];
     [Parameter] public EventCallback<string> OnRename { get; set; }
     [Parameter] public EventCallback OnRemove { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
     protected override void OnInitialized() => _newName = Name;
+
+    private Task Rename()
+    {
+        var clean = Player.CleanName(_newName);
+        _problem = clean is null ? "Type a name."
+            : Players.Any(p => p.Name != Name && p.Name.Equals(clean, StringComparison.OrdinalIgnoreCase)) ? $"{clean} is already playing."
+            : null;
+        return _problem is null ? OnRename.InvokeAsync(_newName) : Task.CompletedTask;
+    }
 }

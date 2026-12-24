@@ -8,6 +8,10 @@
             <button type="submit" class="key key-main">Add</button>
         </div>
     </form>
+    @if (_problem is not null)
+    {
+        <p class="problem" role="alert">@_problem</p>
+    }
     @if (Players.Count > 0)
     {
         <p>Playing: @string.Join(", ", Players.Select(p => p.Name)).</p>
@@ -20,6 +24,7 @@
 @code {
     private ElementReference _input;
     private string _name = "";
+    private string? _problem;
 
     [Parameter, EditorRequired] public IReadOnlyList<Player> Players { get; set; } = [];
     [Parameter] public EventCallback<string> OnAdd { get; set; }
@@ -35,6 +40,10 @@
     {
         var name = _name.Trim();
         _name = "";
+        // Said out loud too, but the sound can be off.
+        _problem = Players.Count == ScoreBoardSession.MostPlayers ? $"The board has room for {ScoreBoardSession.MostPlayers} players."
+            : Player.CleanName(name) is { } clean && Players.Any(p => p.Name.Equals(clean, StringComparison.OrdinalIgnoreCase)) ? $"{clean} is already playing."
+            : null;
         if (name.Length > 0)
             await OnAdd.InvokeAsync(name);
         await _input.FocusAsync();

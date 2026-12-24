@@ -21,7 +21,8 @@ public static class TambolaScore
         ("second row", Pairs(["second", "2nd", "middle"], ["row", "line", "raw", "roe"])),
         ("third row", Pairs(["third", "3rd", "bottom", "last"], ["row", "line", "raw", "roe"])),
         ("early five", Pairs(["early", "first", "jaldi", "quick"], ["five", "5"])),
-        ("full house", [["full", "house"], ["fullhouse"], ["house", "full"], ["housefull"], ["housie"]]),
+        ("second full house", Pairs(["second", "2nd"], ["full house", "fullhouse", "housefull", "house"])),
+        ("full house", [["first", "full", "house"], ["full", "house"], ["fullhouse"], ["house", "full"], ["housefull"], ["housie"]]),
     ];
 
     /// <summary>Words between the name and the prize. Taken off both ends of the name.</summary>
@@ -29,7 +30,7 @@ public static class TambolaScore
     [
         "completed", "complete", "completes", "won", "wins", "win", "one", "got", "gets", "get", "finished", "finishes",
         "claimed", "claims", "claim", "did", "done", "made", "makes", "takes", "took", "goes", "went", "has", "have", "had", "is", "was",
-        "just", "also", "the", "a", "all", "his", "her", "their", "by", "to", "for", "of", "winner", "prize",
+        "just", "also", "the", "a", "all", "his", "her", "their", "by", "to", "for", "of", "and", "winner", "prize", "ticket",
     ];
 
     private static readonly HashSet<string> Winning =
@@ -45,7 +46,7 @@ public static class TambolaScore
         "can", "could", "would", "will", "you", "i", "want", "to", "hear", "know", "me", "us", "the", "a", "of", "s",
         "is", "are", "was", "were", "been", "have", "had", "all", "every", "everyone", "anything", "so", "far", "until", "now", "and", "in", "this",
         "tell", "say", "speak", "read", "list", "announce", "give", "show", "repeat", "out", "loud", "up", "again",
-        "name", "names", "prize", "prizes", "keeper", "game", "whats", "yet",
+        "name", "names", "prize", "prizes", "any", "keeper", "game", "whats", "yet",
     ];
 
     /// <summary>Writes the win as a standard sentence, using the first guess that names a usual prize.</summary>
@@ -98,7 +99,7 @@ public static class TambolaScore
             return null;
 
         var names = words.Where(w => !Known.Contains(w)).ToArray();
-        var asksWho = words.Any(Naming.Contains) || (words.Any(Asking.Contains) && words.Any(Winning.Contains));
+        var asksWho = words.Any(Naming.Contains) || (words is ["any", ..] && words.Any(Winning.Contains)) || (words.Any(Asking.Contains) && words.Any(Winning.Contains));
         if (!asksWho && !(prize is not null && words.Contains("who")))
             return null;
 
@@ -162,7 +163,10 @@ public static class TambolaScore
     private static string Name(string[] words)
     {
         bool Joins(string word) => Joining.Contains(word.ToLowerInvariant());
-        var name = words.SkipWhile(Joins).Reverse().SkipWhile(Joins).Reverse();
+        var name = words.SkipWhile(Joins).Reverse().SkipWhile(Joins).Reverse().ToArray();
+        // "Raj's got the full house" is about Raj.
+        if (name.Length > 0 && (name[^1].EndsWith("'s") || name[^1].EndsWith("’s")) && name[^1].Length > 2)
+            name[^1] = name[^1][..^2];
         return string.Join(' ', name.Select(w => w.Equals("and", StringComparison.OrdinalIgnoreCase) ? "and" : Capital(w)));
     }
 
@@ -177,5 +181,5 @@ public static class TambolaScore
 
     private static string Shorten(string text) => text.Length <= LongestSentence ? text : text[..LongestSentence].TrimEnd();
 
-    private static string[][] Pairs(string[] first, string[] second) => [.. first.SelectMany(a => second.Select(b => new[] { a, b }))];
+    private static string[][] Pairs(string[] first, string[] second) => [.. first.SelectMany(a => second.Select(b => new[] { a }.Concat(b.Split(' ')).ToArray()))];
 }

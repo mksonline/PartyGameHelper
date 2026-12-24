@@ -16,13 +16,19 @@ public sealed class ScoreBoardSession : IGameSession
 
     private const int MostUndos = 50;
 
+    /// <summary>With "takes the lead" this stays under the 200 letters that the TV accepts.</summary>
+    private const int LongestReadBack = 140;
+
     public static readonly GameCommand NextRound = new("next-round", "Next Round",
     [
         "next round", "add round", "add a round", "add next round", "new round", "start next round", "start the next round", "go to next round",
+        .. Speech.Phrases("start|begin|add|open|create|play|have|go_to|move_to|move_on_to|make|- next|new|another|one_more|a round"),
     ], Icon: "M5 4.5v15L15.5 12zM19 4.5v15");
 
     public static readonly GameCommand Undo = new("undo", "Undo",
-        ["undo", "undo that", "undo it", "undo last", "take that back", "take it back"],
+        ["undo", "undo that", "undo it", "undo last", "take that back", "take it back",
+            .. Speech.Phrases("undo|revert|cancel|take_back last|- score|change|one|entry|mistake|that|it"),
+            "that was wrong", "that was a mistake", "go one step back", "oops go back", "oops undo", "oops", "go back one step", "one step back"],
         Icon: "M9 5L4 10l5 5M4.5 10H14a5.5 5.5 0 010 11h-3");
 
     private readonly List<Player> _players;
@@ -191,6 +197,22 @@ public sealed class ScoreBoardSession : IGameSession
         var overtook = before.Count > 0 && Leaders is [var leader] && leader.Name == player.Name && before.All(p => p.Name != player.Name);
         _moment = new(overtook ? MomentKind.Lead : KindOf(score, round), player.Character);
         return overtook ? $"{change}. {player.Name} takes the lead!" : $"{change}.";
+    }
+
+    /// <summary>Fills in several scores of one round, which one undo takes back together.</summary>
+    internal string SetScores(int round, IReadOnlyList<(Player Player, int Score)> scores)
+    {
+        var before = Leaders;
+        Remember($"Round {round} is back to what it was");
+        foreach (var (player, score) in scores)
+            _players[_players.IndexOf(player)] = player with { Scores = [.. player.Scores.Select((there, i) => i == round - 1 ? score : there)] };
+
+        var said = $"Round {round}. {string.Join(", ", scores.Select(s => $"{s.Player.Name} {Spoken(s.Score)}"))}.";
+        if (said.Length > LongestReadBack)
+            said = $"{scores.Count} scores are in for round {round}.";
+        var overtook = before.Count > 0 && Leaders is [var leader] && before.All(p => p.Name != leader.Name) ? Leaders[0] : null;
+        _moment = overtook is null ? new(MomentKind.Good) : new(MomentKind.Lead, overtook.Character);
+        return overtook is null ? said : $"{said} {overtook.Name} takes the lead!";
     }
 
     /// <summary>A score that is the lowest of a complete round hurts, even above 0.</summary>

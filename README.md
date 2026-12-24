@@ -13,6 +13,9 @@ Find your computer's address on the home Wi-Fi, such as 192.168.1.20. Your firew
 - Phone, iPhone or Android: open `http://192.168.1.20:5168`
 - TV: open `http://192.168.1.20:5168/tv` in its browser. On the phone, choose **Show on TV** and type the code.
   The TV's buttons work with the arrow keys and OK on a remote. The phone runs every press, so keep the game open on it.
+  If the phone's page is loaded again, choose **Show on TV** again. It remembers the code.
+
+The phone's back button or gesture closes a dialog, asks to leave a game, or goes back to all games.
 
 Run the tests with `dotnet test`.
 
@@ -83,8 +86,20 @@ ask first, and "Yes", "No" or a tap answers. A command asks by having a `Questio
 (`PlatformCommands` and the game's own session), and a game lists how its name gets misheard in `NameMishearings`.
 
 It also answers questions, such as "what was the last number", "say last 4 numbers", "say all numbers",
-"how many numbers are left" and "was 47 picked". A long answer stops at "Stop", which is heard in the pause after
+"how many numbers are left", "which numbers are left" and "was 47 picked". A long answer stops at "Stop", which is heard in the pause after
 every ten numbers, or at a tap. A game answers questions in `IGameSession.Answer`.
+
+People word the same thing in many ways, and `Speech` in Core handles what is common to every game:
+
+- **Politeness and names:** "Hey Tambola, can you please tell me the last 5 digits" is read without the opening, the
+  closing and the game's name. A sentence such as "I didn't hear the next number" can only ask, never pick.
+- **Mishearings:** "las t5 numbers" becomes "last 5 numbers", and "nest round" becomes "next round".
+- **Yes and no** in someone's own words, such as "yeah, go ahead" and "of course not".
+- **Patterns:** `Speech.Phrases("start|begin a|- new_game")` lists every wording of a command.
+
+Questions and scores are understood by the words in them, and one unknown word means that it was chatter.
+`WaysToSayItTests` holds the sentences that have been tried, and the chatter that must do nothing. When a sentence isn't
+understood, add it there first.
 
 - The microphone is closed until it is turned on, and while the app is speaking.
 - The phone's or browser's own speech service turns speech into words, and may send the sound over the internet to do it.
@@ -96,8 +111,10 @@ every ten numbers, or at a tap. A game answers questions in `IGameSession.Answer
 | Say | What happens |
 | --- | --- |
 | "Add player Manish", "Remove Prasun" | A player joins or leaves. "Add players Manish, Seema and Prasun" adds three. |
+| "Prasun 5, Seema 6, Manish 7" | Fills in several scores of the current round. "Round 2, Prasun 5, Seema 6" names the round. One undo takes them all back. |
+| "Give Seema 7 points", "Take 3 points from Manish" | Adds to or takes from the score of that round. |
 | "Next round" | The next number follows by itself. Only the last round can be removed ("Remove last round"). |
-| "Prasun, round 1, 5" | Fills in or corrects that score. "Prasun scored 5" fills in the current round. |
+| "Prasun, round 1, 5" | Fills in or corrects that score. "Round 1, Prasun, 5" works too. "Prasun scored 5" fills in the current round. |
 | "Undo" | Takes back the last change, up to 50 of them, until the app is closed. |
 | "What is Prasun's score", "Who is winning", "Who is losing", "Stats" | Answers out loud. Who is winning or losing also shows both of them: the winner blushes and the loser cries. |
 

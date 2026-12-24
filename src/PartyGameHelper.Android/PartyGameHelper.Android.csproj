@@ -13,8 +13,8 @@
     <ApplicationTitle>PartyGameHelper</ApplicationTitle>
     <!-- Android treats a different id as a different app, so keep this one. -->
     <ApplicationId>com.mksonline.partygamehelper</ApplicationId>
-    <ApplicationDisplayVersion>0.8</ApplicationDisplayVersion>
-    <ApplicationVersion>8</ApplicationVersion>
+    <ApplicationDisplayVersion>0.9</ApplicationDisplayVersion>
+    <ApplicationVersion>9</ApplicationVersion>
     <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <RuntimeIdentifiers>android-arm64;android-arm</RuntimeIdentifiers>

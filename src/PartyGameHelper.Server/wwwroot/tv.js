@@ -25,6 +25,7 @@
             tell(''); // The phone has answered.
             show(update);
             if (withSound && update.words) partyVoice.speak(update.words, update.reaction);
+            else if (withSound && update.words === '') partyVoice.hush();
         });
     }
 
@@ -173,6 +174,7 @@
     if ('speechSynthesis' in window) {
         sound.onclick = function () {
             sound.hidden = true;
+            partyVoice.unlock();
             partyVoice.speak('Sound is on');
             follow(true);
             keepFocus();

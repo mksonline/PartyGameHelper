@@ -31,6 +31,15 @@
         <button type="button" class="key" data-command="@PlatformCommands.Reset.Id">@PlatformCommands.Reset.Label</button>
         <button type="button" class="key" data-command="@PlatformCommands.Exit.Id">@PlatformCommands.Exit.Label</button>
     </nav>
+    <section id="ask" role="alertdialog" aria-labelledby="ask-words" hidden>
+        <div class="sheet">
+            <p id="ask-words"></p>
+            <div class="sheet-keys">
+                <button type="button" class="key" data-command="no">Keep them</button>
+                <button type="button" class="key key-main" data-command="yes">Reset</button>
+            </div>
+        </div>
+    </section>
     <p id="lost" hidden>Lost the game server. Trying again.</p>
     <button id="sound" class="key key-main" type="button" autofocus>Press OK for sound</button>
     <script src="tv.js"></script>

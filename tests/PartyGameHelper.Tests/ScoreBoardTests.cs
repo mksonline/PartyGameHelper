@@ -337,6 +337,28 @@ public class ScoreBoardTests
     }
 
     [Fact]
+    public async Task A_card_opens_the_start_screen_and_all_games_goes_back()
+    {
+        var host = new GameHost([new TambolaGame(), new ScoreBoardGame()], new Store(), new Speaker());
+        await host.InitializeAsync();
+        Assert.False(host.IsChosen);
+        Assert.Equal(CommandResult.NotAvailable, (await host.RunAsync("all-games")).Result);
+
+        await host.RunAsync("choose-score-board");
+        Assert.True(host.IsChosen);
+        await host.HearAsync("all games");
+        Assert.False(host.IsChosen);
+
+        await host.RunAsync("choose-score-board");
+        await host.RunAsync("start-new");
+        Assert.IsType<ScoreBoardSession>(host.Session);
+        await host.RunAsync("exit");
+        await host.RunAsync("yes");
+        Assert.Null(host.Session);
+        Assert.False(host.IsChosen);
+    }
+
+    [Fact]
     public async Task Choosing_another_game_drops_a_question_about_the_first()
     {
         var store = new Store();

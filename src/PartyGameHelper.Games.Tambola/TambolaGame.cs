@@ -16,6 +16,8 @@ public sealed class TambolaGame : IGame
 
     public Type BoardView => typeof(TambolaBoard);
 
+    public Type Thumbnail => typeof(TambolaPicture);
+
     public string StyleSheet => "_content/PartyGameHelper.Games.Tambola/tambola.css";
 
     public IGameSession NewSession() => new TambolaSession();

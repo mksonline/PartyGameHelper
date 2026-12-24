@@ -96,46 +96,99 @@ ol { margin: 0; padding: 0; list-style: none; }
 
 :focus-visible { outline: 3px solid var(--paper); outline-offset: 3px; }
 
-.bar { display: flex; align-items: center; gap: .5rem; padding: .5rem 1rem 0; }
-.bar-name { flex: 1; }
-.bar h1 { font-size: 1.375rem; font-weight: 700; line-height: 1; }
-
-.tool {
-    flex: none;
-    display: inline-flex;
+/* The bar on top is a title and plain icons, the same on every screen. */
+.bar { display: flex; align-items: center; gap: .25rem; padding: .5rem 1rem 0; }
+.bar-name { flex: 1; font-size: 1.375rem; font-weight: 700; line-height: 1; }
+.bar-back {
+    display: flex;
     align-items: center;
-    gap: .4rem;
-    min-width: 2.75rem;
+    gap: .25rem;
     min-height: 2.75rem;
-    justify-content: center;
-    padding: 0 .7rem;
+    margin: 0 auto 0 -.4rem;
+    padding: .1rem .5rem 0 0;
     border: 0;
-    border-radius: .6rem;
-    background: var(--ground-deep);
-    color: var(--paper);
+    background: none;
+    color: inherit;
     font: inherit;
+    font-size: 1.1875rem;
     font-weight: 700;
     white-space: nowrap;
     cursor: pointer;
 }
-@media (max-width: 24rem) { .bar { padding-inline: .6rem; gap: .35rem; } .bar h1 { font-size: 1.125rem; } .tool { padding: 0 .55rem; font-size: .9375rem; } }
-@media (max-width: 22rem) { .bar h1 { font-size: 0; } .bar { padding-inline: .6rem; gap: .35rem; } .tool { padding: 0 .5rem; } }
-@media (max-width: 26rem) { .tool-tv span { display: none; } }
-.tool svg { width: 1.375rem; height: 1.375rem; flex: none; }
+.bar-back svg { width: 1.5rem; height: 1.5rem; margin-top: -.1rem; }
+
+.tool {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: .6rem;
+    background: none;
+    color: var(--paper);
+    cursor: pointer;
+}
+.tool svg { width: 1.625rem; height: 1.625rem; }
 .tool.is-on { background: var(--paper); color: var(--ground-deep); }
+.tool-tv { order: 1; }
+.tool-close { order: 2; }
+@media (max-width: 26rem) { .bar { gap: 0; padding-right: .5rem; } }
+@media (max-width: 22rem) { .bar { padding-inline: .6rem .3rem; } .bar-name { font-size: 1.125rem; } .tool { width: 2.5rem; } }
 
 .notice { margin: .5rem 1rem 0; padding: .45rem .8rem; border-radius: .5rem; background: var(--paper); color: var(--lamp-ink); font-weight: 700; }
 
-/* Home */
-.home { flex: 1; overflow: auto; display: grid; align-content: safe center; gap: 3rem; padding: 1.5rem; }
-.home h1 { width: 100%; max-width: 34rem; margin: 0 auto -1.75rem; font-size: 1.5rem; font-weight: 700; line-height: 1; }
+/* All games: equal cards, two across on an upright phone and three across sideways, with two rows in view. */
+.games {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    display: grid;
+    align-content: start;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 38vw;
+    gap: 1.125rem 1rem;
+    padding: .75rem 1rem 1.5rem;
+}
+@media (orientation: landscape) {
+    .games { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: clamp(7rem, calc((100dvh - 5.75rem) / 2), 21vw); gap: 1.125rem 1.25rem; padding: .25rem 1.5rem 1.125rem; }
+    .shell:not(.is-playing) .bar { padding: .25rem .9rem 0 1.5rem; }
+    .shell:not(.is-playing) .bar-name { font-size: 1.6875rem; }
+}
+
+.game-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 2px;
+    border: 0;
+    border-radius: .875rem;
+    background: #10475a;
+    color: var(--paper);
+    font: inherit;
+    font-weight: 700;
+    box-shadow: inset 0 0 0 2px #3a8290, 0 5px 0 #06202c, 0 10px 14px rgb(2 14 22 / .45);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform .07s, box-shadow .07s;
+}
+.game-card:active { transform: translateY(4px); box-shadow: inset 0 0 0 2px #3a8290, 0 1px 0 #06202c, 0 2px 4px rgb(2 14 22 / .45); }
+.game-picture { flex: 1; min-height: 0; align-self: stretch; overflow: hidden; border-radius: .75rem .75rem 0 0; background: linear-gradient(#0a2b3d, #1a5a6c); }
+.game-picture > svg { display: block; width: 100%; height: 100%; }
+.game-name { flex: none; align-self: center; padding: .5rem .25rem .35rem; font-size: min(1.375rem, 5.6vw); line-height: 1; white-space: nowrap; }
+
+@media (min-width: 45rem) and (min-height: 40rem) { .game-name { font-size: 1.875rem; } }
+
+/* A game's start screen */
+.home { flex: 1; overflow: auto; display: grid; align-content: safe center; padding: 1.5rem; }
 .poster { width: 100%; max-width: 34rem; margin: 0 auto; }
-.poster h2 {
+.poster h1 {
     display: grid;
     place-items: center;
     width: min(74vw, 33vh, 21rem);
     aspect-ratio: 1;
-    margin: 1.25rem auto 0;
+    margin: 1.6rem auto 0;
     padding: .3em;
     border-radius: 50%;
     background: var(--moon);
@@ -151,8 +204,6 @@ ol { margin: 0; padding: 0; list-style: none; }
 .poster-keys .key { min-height: 4rem; font-size: 1.375rem; }
 .poster-keys small { display: block; font-size: 1rem; font-weight: 500; line-height: 1.3; }
 @media (min-width: 34rem) { .poster-keys { grid-template-columns: 1fr 1fr; } }
-
-.home > h1 { text-align: center; }
 
 /* Play */
 .play { flex: 1; min-height: 0; }
@@ -199,16 +250,6 @@ ol { margin: 0; padding: 0; list-style: none; }
 .wins li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .25rem 0; border-top: 1px solid rgb(0 0 0 / .15); font-size: 1.25rem; font-weight: 700; overflow-wrap: anywhere; }
 .wins button { flex: none; min-height: 2.75rem; padding: 0 .6rem; border: 0; background: none; color: inherit; font: inherit; font-size: 1rem; text-decoration: underline; cursor: pointer; }
 
-/* During a game the bar is a title and plain icons. */
-.is-playing .bar { gap: .25rem; }
-.is-playing .tool { min-width: 2.75rem; padding: 0; pointer-events: auto; }
-.is-playing .tool:not(.is-on) { background: none; }
-.is-playing .tool svg { width: 1.625rem; height: 1.625rem; }
-.is-playing .tool-tv { order: 1; }
-.is-playing .tool-tv span { display: none; }
-.is-playing .tool-close { order: 2; }
-@media (max-width: 24rem) { .is-playing .bar { gap: 0; } }
-
 /* Held sideways, a game gets the whole height: the bar floats over the board's side, as a title and plain icons. */
 @media (orientation: landscape) {
     .shell.is-playing { --bar-height: 3rem; position: relative; }
@@ -224,6 +265,7 @@ ol { margin: 0; padding: 0; list-style: none; }
         padding: 0 1rem;
         pointer-events: none;
     }
+    .is-playing .tool { pointer-events: auto; }
     .is-playing .bar-name { position: absolute; left: 50%; transform: translateX(-50%); }
 
     /* Takes the title's place for a moment, so the board doesn't move. */
@@ -266,7 +308,7 @@ ol { margin: 0; padding: 0; list-style: none; }
 }
 @media (orientation: landscape) and (max-width: 38rem) {
     .is-playing .bar { gap: 0; padding: 0 .5rem; }
-    .is-playing .bar h1 { font-size: 1.125rem; }
+    .is-playing .bar-name { font-size: 1.125rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -280,7 +322,7 @@ ol { margin: 0; padding: 0; list-style: none; }
 }
 @media (orientation: landscape) and (max-height: 30rem) {
     .poster { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 2.5rem; }
-    .poster h2 { grid-row: 1 / 3; width: 42vh; margin: 1.5rem; font-size: 7.6vh; }
+    .poster h1 { grid-row: 1 / 3; width: 42vh; margin: 1.5rem; font-size: 7.6vh; }
     .poster > p { margin: 0; align-self: end; text-align: left; }
     .poster-keys { grid-template-columns: 1fr; align-self: start; gap: .9rem; margin-top: .75rem; }
     .poster-keys .key { min-height: 3rem; }

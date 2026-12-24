@@ -18,8 +18,12 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
     /// <summary>Keeps the saved text well under what the TV accepts.</summary>
     private const int MostWins = 50;
 
+    /// <summary>One pick in this many gets a funny word. More would slow the game down.</summary>
+    private const int PicksPerJoke = 5;
+
     private readonly List<int> _picked;
     private readonly List<string> _wins;
+    private Moment? _moment;
 
     public TambolaSession() : this([], []) { }
 
@@ -49,7 +53,18 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
         var left = Enumerable.Range(1, Highest).Except(_picked).ToArray();
         var number = left[RandomNumberGenerator.GetInt32(left.Length)];
         _picked.Add(number);
+        _moment = new(IsOver ? MomentKind.Finale
+            : _picked.Count % PicksPerJoke != 0 ? MomentKind.Tick
+            : _picked.Count % (2 * PicksPerJoke) == 0 ? MomentKind.Good
+            : MomentKind.SoSo);
         return Words(number);
+    }
+
+    public Moment? TakeMoment()
+    {
+        var moment = _moment;
+        _moment = null;
+        return moment;
     }
 
     public string RecordWin(IReadOnlyList<string> guesses)
@@ -62,13 +77,28 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
             return "The list of winners is full. Remove one first.";
 
         _wins.Add(win);
+        _moment = new(MomentKind.BigWin);
         return $"Saved. {win}.";
     }
 
-    public string? RemoveWin(string win) => _wins.Remove(win) ? $"Removed. {win}." : null;
+    public string? RemoveWin(string win)
+    {
+        if (!_wins.Remove(win))
+            return null;
 
-    public IReadOnlyList<string>? Answer(string question) =>
-        TambolaScore.Answer(question, _wins) ?? TambolaAnswers.To(question, _picked);
+        _moment = new(MomentKind.Oops);
+        return $"Removed. {win}.";
+    }
+
+    public IReadOnlyList<string>? Answer(string question)
+    {
+        if (TambolaScore.Answer(question, _wins) is not { } winners)
+            return TambolaAnswers.To(question, _picked);
+
+        if (_wins.Count > 0)
+            _moment = new(MomentKind.Suspense);
+        return winners;
+    }
 
     /// <summary>The picked numbers on the first line, then one win on each line.</summary>
     public string Save() => string.Join('\n', [string.Join(',', _picked), .. _wins]);

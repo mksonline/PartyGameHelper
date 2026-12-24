@@ -19,7 +19,7 @@ public static class ScoreBoardAnswers
         ["losing", "loosing", "loser", "losers", "looser", "lost", "loses", "lose", "last", "behind", "bottom", "lowest", "trailing", "worst", "least", "fewest", "minimum"];
 
     private static readonly HashSet<string> Scoring =
-        ["score", "scores", "scored", "scoring", "point", "points", "total", "totals", "doing", "got", "stats", "stat", "statistics", "standing", "standings", "status"];
+        ["score", "scores", "scored", "scoring", "point", "points", "total", "totals", "doing", "got", "made", "tally", "stats", "stat", "statistics", "standing", "standings", "status"];
 
     private static readonly HashSet<string> Everyone =
         ["all", "everyone", "everyones", "everybody", "everybodys", "every", "each", "players", "stats", "stat", "statistics", "standings", "scores", "totals", "board", "scoreboard"];
@@ -31,8 +31,12 @@ public static class ScoreBoardAnswers
         "who", "whos", "what", "whats", "how", "much", "many", "which", "player", "can", "could", "would", "will", "you", "i", "want", "to", "hear",
         "know", "me", "us", "the", "a", "of", "for", "at", "is", "are", "was", "were", "be", "has", "have", "had", "did", "does", "do", "s",
         "tell", "say", "speak", "read", "list", "announce", "give", "show", "repeat", "out", "loud", "so", "far", "now", "right", "currently",
-        "in", "on", "by", "and", "with", "this", "that", "game", "till", "until", "again", "their", "his", "her", "one", "please",
+        "in", "on", "by", "and", "with", "this", "that", "game", "till", "until", "again", "their", "his", "her", "one", "please", "come", "coming", "came", "played", "playing", "play", "there", "people", "names", "get", "much", "we", "it", "beating", "number",
     ];
+
+    private static readonly HashSet<string> Placing = ["position", "place", "rank", "ranked", "ranking", "placed", "standing", "stand", "stands"];
+
+    private static readonly HashSet<string> Vocabulary = [.. Known, .. Placing, .. ScoreBoardWords.Ordinals.Skip(1), "round", "rounds"];
 
     /// <returns>
     /// What to say, in parts with a short pause between them, and the moment it makes. Null when it wasn't a question for this board.
@@ -43,9 +47,14 @@ public static class ScoreBoardAnswers
         return topic switch
         {
             Topic.OnePlayer => About(player!, round, board),
+            Topic.Position => ([Position(player!, board)], null),
             Topic.Losing => Last(board),
             Topic.Winning => First(board),
             Topic.Everyone => All(board),
+            Topic.InPlace => InPlace(round!.Value, board),
+            Topic.RoundWinner or Topic.RoundLoser or Topic.RoundScores => InRound(topic, round!.Value, board),
+            Topic.WhichRound => ([$"This is round {board.Rounds}."], null),
+            Topic.Players => Playing(board),
             _ => null,
         };
     }
@@ -53,33 +62,130 @@ public static class ScoreBoardAnswers
     public static bool AsksWhoIsWinningOrLosing(string question, ScoreBoardSession board) =>
         Understand(question, board).Topic is Topic.Winning or Topic.Losing;
 
-    private enum Topic { SomethingElse, OnePlayer, Winning, Losing, Everyone }
+    private enum Topic
+    {
+        SomethingElse, OnePlayer, Position, Winning, Losing, Everyone, InPlace, RoundWinner, RoundLoser, RoundScores, WhichRound, Players,
+    }
 
-    private static (Topic Topic, Player? Player, int? Round) Understand(string question, ScoreBoardSession board)
+    /// <summary>The number is a round, or for <see cref="Topic.InPlace"/> a place.</summary>
+    private static (Topic Topic, Player? Player, int? Number) Understand(string question, ScoreBoardSession board)
     {
         var words = ScoreBoardWords.Split(question).ToList();
+        // The game's name alone asks nothing.
+        if (words is ["score", "board"] or ["scoreboard"])
+            return default;
         var player = TakePlayer(words, board);
-        var round = player is null ? null : TakeRound(words);
-        if (words.Count == 0 || !words.All(Known.Contains))
+        words = Speech.Mend(words, Vocabulary);
+        // "Number one" is the leader, and a "1" would otherwise be a word from somewhere else.
+        var numberOne = words.IndexOf("number") is >= 0 and var at && at + 1 < words.Count && words[at + 1] is "one" or "1";
+        if (numberOne)
+            words.RemoveRange(words.IndexOf("number"), 2);
+        var saysRound = words.Contains("round") || words.Contains("rounds");
+        var round = ScoreBoardWords.TakeRound(words, board);
+        words.RemoveAll(w => w is "round" or "rounds");
+
+        int? place = null;
+        for (var i = 0; i < words.Count && round is null && !saysRound; i++)
+        {
+            if (ScoreBoardWords.Place(words[i]) is not (>= 2 and var there))
+                continue;
+            place = there;
+            words.RemoveAt(i);
+            break;
+        }
+
+        if (words.Count == 0 || !words.All(w => Known.Contains(w) || Placing.Contains(w)))
             return default;
 
-        // "Is Prasun winning?" is best answered with who is.
-        if (player is not null && round is null && words[0] == "is" && words.Any(w => Top.Contains(w) || Bottom.Contains(w)))
-            return (words.Any(Bottom.Contains) ? Topic.Losing : Topic.Winning, null, null);
+        var top = numberOne || words.Any(Top.Contains);
+        var bottom = words.Any(Bottom.Contains);
+        var scoring = words.Any(Scoring.Contains);
+
         if (player is not null)
-            return words.Any(Scoring.Contains) || (words.Contains("how") && words.Contains("many")) ? (Topic.OnePlayer, player, round) : default;
+        {
+            if (round is null && (words.Any(Placing.Contains) || (place is not null && words[0] == "is")))
+                return (Topic.Position, player, null);
+            // "Is Prasun winning?" is best answered with who is.
+            if (round is null && words[0] == "is" && (top || bottom))
+                return (bottom ? Topic.Losing : Topic.Winning, null, null);
+            return scoring || words.Contains("get") || (words.Contains("how") && words.Contains("many")) ? (Topic.OnePlayer, player, round) : default;
+        }
 
         // "Did you win?" is meant for someone in the room.
         if (words.Contains("you") && !words.Any(w => w is "can" or "could" or "would" or "will"))
             return default;
 
         var asksWho = words.Any(w => w is "who" or "whos" or "which" or "what" or "whats" or "tell" or "say" or "show");
-        if (asksWho && words.Any(Bottom.Contains))
-            return (Topic.Losing, null, null);
-        if (asksWho && words.Any(Top.Contains))
-            return (Topic.Winning, null, null);
+        if (round is not null)
+            return asksWho && bottom ? (Topic.RoundLoser, null, round) : asksWho && top ? (Topic.RoundWinner, null, round)
+                : scoring ? (Topic.RoundScores, null, round) : default;
+        if (saysRound)
+            return !top && !bottom && !scoring && words.Any(w => w is "which" or "what" or "whats" or "how") ? (Topic.WhichRound, null, null) : default;
+        if (place is not null)
+            return asksWho && !bottom ? (Topic.InPlace, null, place) : default;
 
-        return words.Any(Scoring.Contains) && (asksWho || words.Any(Everyone.Contains) || words.Count == 1) ? (Topic.Everyone, null, null) : default;
+        if (asksWho && bottom)
+            return (Topic.Losing, null, null);
+        if (asksWho && top)
+            return (Topic.Winning, null, null);
+        if (words.Contains("playing") || (words.Any(w => w is "player" or "players" or "people" or "names") && !scoring))
+            return asksWho || words.Any(w => w is "how" or "list" or "read" or "all") ? (Topic.Players, null, null) : default;
+
+        return (scoring || words.Any(Placing.Contains)) && (asksWho || words.Any(Everyone.Contains) || words.Count == 1) ? (Topic.Everyone, null, null) : default;
+    }
+
+    private static string Position(Player player, ScoreBoardSession board) =>
+        $"{player.Name} is number {board.Players.Count(p => p.Total > player.Total) + 1} of {board.Players.Count}, with {Points(player.Total)}.";
+
+    private static (IReadOnlyList<string>, Moment?) InPlace(int place, ScoreBoardSession board)
+    {
+        if (!board.HasScores)
+            return Nothing(board);
+
+        var there = board.Players.Where(p => board.Players.Count(other => other.Total > p.Total) + 1 == place).ToList();
+        return ([there.Count == 0 ? $"Nobody is number {place}." : $"{Names(there)} {(there.Count == 1 ? "is" : "are")} number {place}, with {Points(there[0].Total)}."],
+            there.Count == 0 ? new(MomentKind.SoSo) : new(MomentKind.Good, there[0].Character));
+    }
+
+    private static (IReadOnlyList<string>, Moment?) InRound(Topic topic, int round, ScoreBoardSession board)
+    {
+        if (round < 1 || round > board.Rounds)
+            return ([$"There is no round {round} yet."], null);
+
+        var scored = board.Players.Where(p => p.Scores[round - 1] is not null).ToList();
+        if (scored.Count == 0)
+            return ([$"There are no scores in round {round} yet."], new(MomentKind.SoSo));
+
+        if (topic == Topic.RoundScores)
+            return (InParts($"Round {round}.", scored.OrderByDescending(p => p.Scores[round - 1]).Select(p => $"{p.Name}, {ScoreBoardSession.Spoken(p.Scores[round - 1]!.Value)}.")), null);
+
+        var wanted = topic == Topic.RoundWinner ? scored.Max(p => p.Scores[round - 1]!.Value) : scored.Min(p => p.Scores[round - 1]!.Value);
+        var those = scored.Where(p => p.Scores[round - 1] == wanted).ToList();
+        return ([$"{Names(those)} {(topic == Topic.RoundWinner ? "won" : "had the least in")} round {round}, with {ScoreBoardSession.Spoken(wanted)}."],
+            new(topic == Topic.RoundWinner ? MomentKind.Good : MomentKind.SoSo, those[0].Character));
+    }
+
+    private static (IReadOnlyList<string>, Moment?) Playing(ScoreBoardSession board)
+    {
+        var players = board.Players;
+        if (players.Count == 0)
+            return Nothing(board);
+        return (InParts(players.Count == 1 ? "1 player:" : $"{players.Count} players:", players.Count <= 4 ? [$"{Names(players)}."]
+            : players.Select((p, i) => i == players.Count - 1 ? $"and {p.Name}." : $"{p.Name},")), null);
+    }
+
+    private static List<string> InParts(string opening, IEnumerable<string> lines)
+    {
+        var parts = new List<string> { opening };
+        foreach (var line in lines)
+        {
+            if (parts[^1].Length + line.Length + 1 <= LongestPart)
+                parts[^1] += $" {line}";
+            else
+                parts.Add(line);
+        }
+
+        return parts;
     }
 
     private static (IReadOnlyList<string>, Moment?) First(ScoreBoardSession board)
@@ -133,15 +239,7 @@ public static class ScoreBoardAnswers
                 : $"{p.Name}, {Points(p.Total)}, best round {scores.IndexOf(best) + 1} with {ScoreBoardSession.Spoken(best)}.";
         });
 
-        var parts = new List<string> { board.Rounds == 1 ? "After 1 round." : $"After {board.Rounds} rounds." };
-        foreach (var line in lines.Append("Well played, everybody!"))
-        {
-            if (parts[^1].Length + line.Length + 1 <= LongestPart)
-                parts[^1] += $" {line}";
-            else
-                parts.Add(line);
-        }
-
+        var parts = InParts(board.Rounds == 1 ? "After 1 round." : $"After {board.Rounds} rounds.", lines.Append("Well played, everybody!"));
         return (parts, new(MomentKind.Suspense));
     }
 
@@ -177,14 +275,4 @@ public static class ScoreBoardAnswers
 
     private static bool IsExact(List<string> words, int at, (Player Player, int Length) found) =>
         string.Concat(ScoreBoardWords.Split(found.Player.Name)) == string.Concat(words.Skip(at).Take(found.Length));
-
-    private static int? TakeRound(List<string> words)
-    {
-        var at = words.IndexOf("round");
-        if (at < 0 || ScoreBoardWords.Number([.. words], at + 1, soundsLike: true) is not { } number)
-            return null;
-
-        words.RemoveRange(at, number.Next - at);
-        return number.Value;
-    }
 }

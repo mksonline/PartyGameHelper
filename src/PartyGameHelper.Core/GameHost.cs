@@ -146,29 +146,53 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         }
     }
 
-    /// <summary>Runs the command, or answers the question, in the words. In-app listening calls this.</summary>
+    /// <summary>
+    /// Runs the command, or answers the question, in the words. In-app listening calls this. People word things in their
+    /// own way, so each step tries every reading of the sentence.
+    /// </summary>
     public async Task<CommandOutcome> HearAsync(string words)
     {
-        if (PhraseMatcher.Match(words, PlatformCommands.Names(Game), Commands) is { } command)
-            return await RunAsync(command.Id);
-
-        // On the home screen, "start Tambola" also works while another game is chosen.
-        if (Session is null && Games.FirstOrDefault(g => PhraseMatcher.Match(words, PlatformCommands.Names(g), [PlatformCommands.OpenLast, PlatformCommands.StartNew]) is not null) is { } named)
+        var names = PlatformCommands.Names(Game);
+        var readings = Speech.Readings(words, names);
+        foreach (var reading in readings)
         {
-            Select(named);
-            if (PhraseMatcher.Match(words, PlatformCommands.Names(named), Commands) is { } start)
-                return await RunAsync(start.Id);
+            if (PhraseMatcher.Match(reading, names, Commands) is { } command)
+                return await RunAsync(command.Id);
         }
 
-        if (Session is not null && await ChangeAsync(session => session.Hear(words)) is not null)
-            return new(CommandResult.Done);
+        if (Asking is not null && Speech.YesOrNo(words) is { } yes)
+            return await RunAsync(yes ? PlatformCommands.Yes.Id : PlatformCommands.No.Id);
 
-        if (Session?.Answer(words) is not { Count: > 0 } answer)
-            return new(CommandResult.NotAvailable);
+        // On the home screen, "start Tambola" and "Tambola, start new session" also work while another game is chosen.
+        if (Session is null)
+        {
+            foreach (var game in Games.Where(g => g != Game))
+            {
+                var called = PlatformCommands.Names(game);
+                foreach (var reading in Speech.Readings(words, called))
+                {
+                    if (PhraseMatcher.Match(reading, called, [PlatformCommands.OpenLast, PlatformCommands.StartNew]) is not { } start)
+                        continue;
 
-        // Not awaited, because a long answer takes minutes.
-        _ = ReadAsync(answer, Session.SceneFor(words), Session.TakeMoment());
-        return new(CommandResult.Answered);
+                    Select(game);
+                    return await RunAsync(start.Id);
+                }
+            }
+        }
+
+        foreach (var reading in readings)
+        {
+            if (Session is not null && await ChangeAsync(session => session.Hear(reading)) is not null)
+                return new(CommandResult.Done);
+            if (Session?.Answer(reading) is not { Count: > 0 } answer)
+                continue;
+
+            // Not awaited, because a long answer takes minutes.
+            _ = ReadAsync(answer, Session.SceneFor(reading), Session.TakeMoment());
+            return new(CommandResult.Answered);
+        }
+
+        return new(CommandResult.NotAvailable);
     }
 
     /// <summary>

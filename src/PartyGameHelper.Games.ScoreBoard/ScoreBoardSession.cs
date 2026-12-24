@@ -19,10 +19,13 @@ public sealed class ScoreBoardSession : IGameSession
     public static readonly GameCommand NextRound = new("next-round", "Next Round",
     [
         "next round", "add round", "add a round", "add next round", "new round", "start next round", "start the next round", "go to next round",
+        .. Speech.Phrases("start|begin|add|open|create|play|have|go_to|move_to|move_on_to|make|- next|new|another|one_more|a round"),
     ], Icon: "M5 4.5v15L15.5 12zM19 4.5v15");
 
     public static readonly GameCommand Undo = new("undo", "Undo",
-        ["undo", "undo that", "undo it", "undo last", "take that back", "take it back"],
+        ["undo", "undo that", "undo it", "undo last", "take that back", "take it back",
+            .. Speech.Phrases("undo|revert|cancel|take_back last|- score|change|one|entry|mistake|that|it"),
+            "that was wrong", "that was a mistake", "go one step back", "go back one step", "one step back"],
         Icon: "M9 5L4 10l5 5M4.5 10H14a5.5 5.5 0 010 11h-3");
 
     private readonly List<Player> _players;

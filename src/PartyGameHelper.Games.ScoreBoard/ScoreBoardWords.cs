@@ -29,17 +29,43 @@ public static partial class ScoreBoardWords
     private static readonly HashSet<string> Fillers =
         ["in", "score", "scores", "scored", "got", "gets", "has", "makes", "made", "point", "points"];
 
+    /// <summary>Someone who starts like this wants to know a score, not to fill one in.</summary>
+    private static readonly HashSet<string> Questions =
+        ["who", "whos", "what", "whats", "which", "how", "did", "does", "do", "has", "have", "is", "are", "was", "were", "when", "why", "if", "tell", "say", "show", "check"];
+
+    /// <summary>What can stand around a name, a round and a score in a longer sentence.</summary>
+    private static readonly HashSet<string> Around =
+    [
+        .. Fillers, "on", "at", "for", "to", "as", "the", "a", "of", "with", "from", "is", "was", "are", "it", "that", "just", "more", "another", "s", "by", "also", "and", "off",
+        "give", "add", "plus", "put", "set", "change", "update", "make", "write", "mark", "enter", "record", "correct", "fix", "note", "increase", "get", "scoring", "earned", "wins", "won",
+        "subtract", "deduct", "reduce", "decrease", "take", "current",
+    ];
+
+    /// <summary>"Prasun is 5" may be about a child, so without a number of points these need one of the others.</summary>
+    private static readonly HashSet<string> OnlyLinking = ["on", "at", "for", "to", "as", "the", "a", "of", "with", "from", "is", "was", "are", "it", "that", "just", "s", "by", "also", "and"];
+
+    private static readonly HashSet<string> Raising = ["add", "give", "plus", "increase", "more", "another"];
+    private static readonly HashSet<string> Lowering = ["subtract", "deduct", "reduce", "decrease"];
+    private static readonly HashSet<string> Zero = ["nothing", "nil", "zilch"];
+
+    internal static readonly string[] Ordinals = ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+
     /// <returns>What to say, or null when the sentence wasn't an order for the board.</returns>
     public static string? Act(string sentence, ScoreBoardSession board)
     {
+        sentence = NewPlayer().Replace(ToTheGame().Replace(sentence, "add player ${name}"), "add player ");
         var words = Split(sentence);
 
         if (words.Length > 2 && Adding.Contains(words[0]) && Players.Contains(words[1]))
             return Add(sentence, board);
 
-        if (words.Length > 1 && Removing.Contains(words[0]))
+        // "Take Seema out" and "remove Seema from the game"
+        var takesOut = words.Length > 2 && words[0] is "take" or "kick" or "throw" && words.Skip(1).Take(words.Length - 1).Any(w => w is "out" or "off");
+        if (takesOut || (words.Length > 1 && Removing.Contains(words[0])))
         {
-            var rest = words[1..].Where(w => w is not "the").ToArray();
+            var rest = words[1..].Where(w => w is not "the" && !(takesOut && w is "out" or "off")).ToArray();
+            if (rest is [_, .., "from" or "of", "game" or "board" or "list" or "scoreboard" or "players" or "team"])
+                rest = rest[..^2];
             if (rest is ["last" or "latest", var round] && Round.Contains(round))
                 return board.RemoveLastRound() ?? "Round 1 has to stay.";
             if (rest is [var which, _, ..] && Round.Contains(which) && Number(rest, 1) is { } wanted && wanted.Next == rest.Length)
@@ -48,7 +74,11 @@ public static partial class ScoreBoardWords
                     : "Only the last round can be removed.";
             if (rest.Length > 1 && Players.Contains(rest[0]))
                 rest = rest[1..];
-            return FindPlayer(rest, board, wholeSentence: true) is { } leaving ? board.RemovePlayer(leaving.Player.Name) : null;
+            if (FindPlayer(rest, board, wholeSentence: true) is { } leaving)
+                return board.RemovePlayer(leaving.Player.Name);
+            // "Take 5 off Seema" is about her score.
+            if (!takesOut)
+                return null;
         }
 
         // "Round 1, Prasun, 5" says the round first.
@@ -57,7 +87,8 @@ public static partial class ScoreBoardWords
             && Number(words, start + 1, soundsLike: true) is { } first && FindPlayer(words[first.Next..], board) is { } scorer)
             return Score([.. words[start..first.Next], .. words[(first.Next + scorer.Length)..]], scorer.Player, board);
 
-        return FindPlayer(words, board) is { } found ? Score(words[found.Length..], found.Player, board) : null;
+        return FindPlayer(words, board) is { } found && Score(words[found.Length..], found.Player, board) is { } scored ? scored
+            : ScoreInAnyOrder(words, board);
     }
 
     /// <summary>Lower-case words. "Prasun's" becomes "prasun", and "-5" becomes "minus 5".</summary>
@@ -120,6 +151,108 @@ public static partial class ScoreBoardWords
             : board.AddPlayer(names[^1]);
     }
 
+    /// <summary>"Add a new player called Raj".</summary>
+    [GeneratedRegex(@"^\W*(?:(?:please|okay|ok)\W+)*(?:(?:add|ad|include)\s+)?(?:(?:a|an|the|another|one|more|new)\s+)+(?:player|playa)\b(?:\s+(?:called|named|name\s+is|name))?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex NewPlayer();
+
+    /// <summary>"Add Raj to the game", which has to name the game: people add salt too. "Add 3 to the game" names nobody.</summary>
+    [GeneratedRegex(@"^\W*(?:(?:please|okay|ok)\W+)*(?:add|ad|include)\s+(?:(?:the\s+)?(?:new\s+)?players?\s+)?(?<name>(?!(?:minus\s+)?\d).+?)\s+(?:(?:to|in|into|on)\s+(?:(?:the|this|our)\s+)?(?:game|board|list|team|score\s*board|players)|as\s+(?:(?:a|new|another)\s+)*players?)\W*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ToTheGame();
+
+    /// <summary>
+    /// "Give Seema 7 points", "put 7 for Seema in the second round" and the like: finds the name, the round and the score
+    /// wherever they are, as long as nothing else is said.
+    /// </summary>
+    private static string? ScoreInAnyOrder(string[] sentence, ScoreBoardSession board)
+    {
+        if (sentence.Length < 2 || Questions.Contains(sentence[0]))
+            return null;
+
+        var words = sentence.ToList();
+        Player? player = null;
+        for (var i = 0; i < words.Count && player is null; i++)
+        {
+            if (Around.Contains(words[i]) || Round.Contains(words[i]) || Number([.. words], i) is not null || FindPlayer([.. words.Skip(i)], board) is not { } found)
+                continue;
+            player = found.Player;
+            words.RemoveRange(i, found.Length);
+        }
+
+        if (player is null)
+            return null;
+
+        var lowers = words.Any(Lowering.Contains) || (words[0] is "minus" or "take" && words.Any(w => w is "from" or "off"));
+        var changes = lowers || words.Any(Raising.Contains);
+        var round = TakeRound(words, board) ?? board.Rounds;
+
+        int? score = null;
+        for (var i = 0; i < words.Count;)
+        {
+            var negative = Minus.Contains(words[i]);
+            if (Zero.Contains(words[i]) || (words[i] == "no" && i + 1 < words.Count && words[i + 1] is "points" or "point" or "score"))
+            {
+                if (score is not null)
+                    return null;
+                (score, i) = (0, i + 1);
+            }
+            else if (Number([.. words], negative ? i + 1 : i) is { } points)
+            {
+                if (score is not null)
+                    return null;
+                (score, i) = (negative ? -points.Value : points.Value, points.Next);
+            }
+            else if (!Around.Contains(words[i++]))
+                return null;
+        }
+
+        if (score is not { } value || (sentence.Any(w => w is "is" or "was" or "are") && words.All(w => OnlyLinking.Contains(w) || Number([w], 0) is not null)
+            && !sentence.Any(Round.Contains)))
+            return null;
+        if (round < 1 || round > board.Rounds)
+            return $"There is no round {round} yet. Say next round first.";
+
+        if (changes)
+            value = (player.Scores[round - 1] ?? 0) + (lowers ? -Math.Abs(value) : value);
+        return Math.Abs(value) > ScoreBoardSession.BiggestScore ? TooMany : board.SetScore(player.Name, round, value);
+    }
+
+    private const string TooMany = "That is too many for one round. The most is 9999.";
+
+    /// <summary>Takes "round 2", "the second round", "2nd round" or "this round" out of the words.</summary>
+    internal static int? TakeRound(List<string> words, ScoreBoardSession board)
+    {
+        for (var i = 0; i < words.Count; i++)
+        {
+            if (!Round.Contains(words[i]))
+                continue;
+
+            if (i > 0 && Place(words[i - 1]) is { } place)
+            {
+                words.RemoveRange(i - 1, 2);
+                return place;
+            }
+
+            if (i > 0 && words[i - 1] is "this" or "current")
+            {
+                words.RemoveRange(i - 1, 2);
+                return board.Rounds;
+            }
+
+            if (Number([.. words], i + 1, soundsLike: true) is not { } number)
+                return null;
+            words.RemoveRange(i, number.Next - i);
+            return number.Value;
+        }
+
+        return null;
+    }
+
+    /// <summary>1 for "first" or "1st", and so on.</summary>
+    internal static int? Place(string word) => Array.IndexOf(Ordinals, word) is >= 1 and var place ? place
+        : word.Length > 2 && word[^2..] is "st" or "nd" or "rd" or "th" && int.TryParse(word[..^2], NumberStyles.None, CultureInfo.InvariantCulture, out var digits) ? digits
+        : null;
+
     [GeneratedRegex(@"[,;]|\band\b|\b(?:\w+\s+)?(?:players?|playa)\b|\bplease\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BetweenNames();
 
@@ -173,7 +306,7 @@ public static partial class ScoreBoardWords
         if (round < 1 || round > board.Rounds)
             return $"There is no round {round} yet. Say next round first.";
         if (score is < -ScoreBoardSession.BiggestScore or > ScoreBoardSession.BiggestScore)
-            return $"That is too many for one round. The most is {ScoreBoardSession.BiggestScore}.";
+            return TooMany;
 
         return board.SetScore(player.Name, round ?? board.Rounds, score.Value);
     }

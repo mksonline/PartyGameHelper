@@ -143,7 +143,7 @@
     private DotNetObjectReference<Shell>? _self;
     private GameCommand? _resting;
     private string? _scoreNote;
-    private bool _ready, _tvOpen, _scoreOpen, _canFullScreen, _fullScreen;
+    private bool _ready, _awake, _tvOpen, _scoreOpen, _canFullScreen, _fullScreen;
 
     private TvScreen? Tv => Host.Screen as TvScreen;
 
@@ -180,6 +180,17 @@
         await Js.InvokeVoidAsync("partyGameHelper.onFullScreenChange", _self);
     }
 
+    // A session can also start by voice or from the TV, so this follows the session and not the buttons.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var playing = Host.Session is not null;
+        if (_awake == playing)
+            return;
+
+        _awake = playing;
+        await Js.InvokeVoidAsync("partyGameHelper.keepAwake", playing);
+    }
+
     private static string Loss(IGameSession session) => session is IScoreKeeper { Wins.Count: > 0 }
         ? "This clears them and the winners, and they can't be brought back."
         : "This clears them, and they can't be brought back.";
@@ -191,9 +202,9 @@
     };
 
     private RenderFragment Controls(IGameSession session) => @<div class="play-keys">
-        @foreach (var command in session.Commands)
+        @foreach (var command in Host.Game.Commands)
         {
-            <button type="button" class="key key-main @(_resting == command ? "is-down" : "")" disabled="@(_resting == command)" @onclick="() => Run(command)">@command.Label</button>
+            <button type="button" class="key key-main @(_resting == command ? "is-down" : "")" disabled="@(_resting == command || !session.Commands.Contains(command))" @onclick="() => Run(command)">@command.Label</button>
         }
         <button type="button" class="key" disabled="@(!session.HasProgress)" @onclick="() => Run(PlatformCommands.Reset)">@PlatformCommands.Reset.Label</button>
         @if (session is IScoreKeeper)
@@ -219,7 +230,6 @@
             _ = Rest(command);
 
         await Host.RunAsync(command.Id);
-        await Js.InvokeVoidAsync("partyGameHelper.keepAwake", Host.Session is not null);
     }
 
     private async Task AddWinner(IReadOnlyList<string> guesses)
@@ -235,11 +245,7 @@
             _scoreNote = null;
     }
 
-    private void OnHeard(HeardWords heard) => _ = InvokeAsync(async () =>
-    {
-        StateHasChanged();
-        await Js.InvokeVoidAsync("partyGameHelper.keepAwake", Host.Session is not null);
-    });
+    private void OnHeard(HeardWords heard) => Refresh();
 
     private async Task Rest(GameCommand command)
     {

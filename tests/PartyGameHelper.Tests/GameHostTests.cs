@@ -228,6 +228,28 @@ public class GameHostTests
         Assert.Equal("Seema completed first row.", _announcer.Spoken[^1]);
     }
 
+    [Fact]
+    public async Task Buttons_on_the_tv_run_commands_until_it_is_disconnected()
+    {
+        var host = await NewHost();
+        var tv = new Tv();
+        await host.ConnectScreenAsync(tv);
+
+        await tv.Press!("start-new");
+        await tv.Press("pick-next");
+        await tv.Press("reset");
+        Assert.Equal("Do you want to reset this game?", tv.Updates[^1].Question);
+        Assert.Contains("yes", tv.Updates[^1].Commands!);
+
+        await tv.Press("yes");
+        Assert.Null(tv.Updates[^1].Question);
+        Assert.False(host.Session!.HasProgress);
+        Assert.DoesNotContain("reset", tv.Updates[^1].Commands!);
+
+        await host.ConnectScreenAsync(null);
+        Assert.True(tv.Stopped.IsCancellationRequested);
+    }
+
     private async Task<GameHost> NewHost()
     {
         var host = new GameHost([new TambolaGame()], _store, _announcer);
@@ -268,6 +290,14 @@ public class GameHostTests
     {
         public bool Speaks { get; init; }
         public List<ScreenUpdate> Updates { get; } = [];
+        public Func<string, Task>? Press { get; private set; }
+        public CancellationToken Stopped { get; private set; }
+
+        public Task ListenAsync(Func<string, Task> onCommand, CancellationToken stop)
+        {
+            (Press, Stopped) = (onCommand, stop);
+            return Task.CompletedTask;
+        }
 
         public Task<bool> ShowAsync(ScreenUpdate update)
         {

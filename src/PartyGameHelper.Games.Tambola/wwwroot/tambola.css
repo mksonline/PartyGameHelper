@@ -1,115 +1,138 @@
+/* The board is a palace at night. Each number is a window: dark until it is picked, then lit.
+   The current number is also the moon. Picked numbers are sized to read from a sofa 6 feet from a 42 inch TV. */
 .tambola {
+    --moon-size: min(38vw, 17vh);
+    --recent-size: min(9.6vw, 4.6vh);
     height: 100%;
     display: grid;
     grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
     gap: .75rem;
-    padding: .75rem clamp(.5rem, 4vw, 1rem);
+    padding: .75rem .25rem;
 }
 
-/* A picked number is a coin standing in the board. One not yet picked is the hole it will go in. */
-.tambola-coin {
-    --size: 1em;
+.tambola-lit, .tambola-dark, .tambola-current {
     display: grid;
     place-items: center;
-    border-radius: 50%;
-    background: radial-gradient(circle at 50% 28%, #ffd676 0 18%, var(--marigold) 62%);
-    color: var(--marigold-ink);
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
+    padding-top: .05em;
+    border-radius: 42% 42% .1em .1em / 34% 34% .1em .1em;
+    font-weight: 700;
     line-height: 1;
-    box-shadow:
-        inset 0 0 0 .1em #ffdd8c,
-        inset 0 0 0 .16em #d98a08,
-        0 .13em 0 var(--marigold-deep),
-        0 .24em .22em rgb(15 0 30 / .6);
 }
 
-.tambola-hole {
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
+.tambola-lit {
+    background: linear-gradient(#ffe08a, var(--lamp) 70%);
+    color: var(--lamp-ink);
+    box-shadow: inset 0 0 0 .04em #fff0bd, 0 .06em 0 var(--lamp-deep);
+}
+
+.tambola-dark {
     background: var(--hole);
     color: var(--quiet);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
-    box-shadow: inset 0 .12em .16em rgb(0 0 0 / .75), 0 .05em 0 #5b2a8b;
+    box-shadow: inset 0 .16em .1em #04141d, 0 .07em 0 #67afb9;
 }
 
-.tambola-big, .tambola-current {
-    background: radial-gradient(circle at 50% 26%, #ff6ea4 0 14%, var(--rani) 60%);
-    color: #fff;
-    box-shadow:
-        inset 0 0 0 .07em #fff,
-        inset 0 0 0 .12em var(--rani-deep),
-        0 .09em 0 var(--rani-deep),
-        0 .18em .2em rgb(15 0 30 / .6);
+.tambola-current {
+    z-index: 1;
+    background: var(--paper);
+    color: var(--moon-ink);
+    box-shadow: 0 0 0 .09em #e8402f, 0 .17em 0 .07em var(--red-deep), 0 .28em .35em .08em rgb(0 0 0 / .6);
 }
 
-.tambola-now { display: flex; align-items: center; gap: 1.1rem; }
+.tambola-now { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; text-align: center; }
 
-.tambola-big {
+.tambola-moon {
     flex: none;
-    width: 1.85em;
-    aspect-ratio: 1;
-    font-size: min(21vw, 11vh, 9rem);
-    padding-top: .06em;
-    animation: tambola-land .55s cubic-bezier(.2, .8, .3, 1.15);
-}
-
-.tambola-empty {
     display: grid;
     place-items: center;
+    width: var(--moon-size);
+    height: var(--moon-size);
+    padding-top: .12em;
     border-radius: 50%;
-    background: var(--hole);
-    color: var(--quiet);
-    box-shadow: inset 0 .08em .1em rgb(0 0 0 / .7);
-    animation: none;
+    background: var(--moon);
+    color: var(--moon-ink);
+    box-shadow: 0 0 0 .05em rgb(248 231 184 / .12), 0 0 0 .13em rgb(248 231 184 / .07);
+    font-size: calc(var(--moon-size) * .68);
+    font-weight: 700;
+    line-height: 1;
+    animation: tambola-rise .45s cubic-bezier(.2, .8, .3, 1.15);
 }
-.tambola-empty span { font-size: .4em; font-weight: 700; }
+
+.tambola-empty { padding: 0; animation: none; }
+.tambola-empty span { font-size: .4em; }
 
 .tambola-side { min-width: 0; }
-.tambola-count { font-size: 1.25rem; font-weight: 700; }
-.tambola-recent { display: flex; gap: .3em; margin-top: .35rem; font-size: clamp(1.25rem, 6vw, 1.75rem); min-height: 1.8em; }
-.tambola-recent li { width: 1.7em; height: 1.7em; padding-top: .08em; }
+.tambola-count { font-size: 1.125rem; white-space: nowrap; }
+.tambola-recent { display: grid; grid-template-columns: repeat(6, 1.42em); grid-auto-rows: 1.1em; justify-content: center; gap: .13em; margin-top: .4rem; font-size: var(--recent-size); }
 
-.tambola-tray { container-type: size; display: grid; place-items: center; }
+/* The palace. Its units come from its own box, so the numbers grow with it on any screen. */
+.tambola-tray {
+    container-type: size;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.tambola-tray::before {
+    content: "";
+    flex: none;
+    height: min(6cqw, 4.5cqh);
+    margin: 0 3%;
+    background:
+        radial-gradient(ellipse 50% 100% at 50% 100%, #3b8391 98%, transparent) 0 100% / 6% 72%,
+        radial-gradient(ellipse 50% 100% at 50% 100%, #3b8391 98%, transparent) 50% 100% / 8% 100%,
+        radial-gradient(ellipse 50% 100% at 50% 100%, #3b8391 98%, transparent) 100% 100% / 6% 72%;
+    background-repeat: no-repeat;
+}
 
 .tambola-grid {
-    --cell: min(10cqw, 11.11cqh);
+    --lit: min(6.5cqw, 8.5cqh);
+    --dark: min(5.6cqw, 5.7cqh);
+    flex: 0 1 125cqw;
+    min-height: 0;
     display: grid;
-    grid-template-columns: repeat(10, var(--cell));
-    grid-auto-rows: var(--cell);
-    font-size: calc(var(--cell) * .54);
+    grid-template: repeat(9, minmax(0, 1fr)) / repeat(10, minmax(0, 1fr));
+    gap: .8cqh .55cqw;
+    padding: 1.7cqh 1cqw 2.2cqh;
+    background: var(--wall);
+    box-shadow: inset 0 .9cqh 0 var(--wall-light), inset 0 -.8cqh 0 #184b59;
 }
-.tambola-grid li { margin: 5%; padding-top: .1em; }
-.tambola-grid .tambola-current { z-index: 1; transform: scale(1.18); }
+.tambola-grid .tambola-lit, .tambola-grid .tambola-current { font-size: var(--lit); }
+.tambola-grid .tambola-dark { font-size: var(--dark); }
 
-@keyframes tambola-land {
-    from { transform: translateY(-35%) rotateX(80deg) scale(1.25); }
+@keyframes tambola-rise {
+    from { transform: translateY(12%) scale(.8); }
 }
 
 @media (orientation: landscape) {
     .tambola {
-        grid-template: minmax(0, 1fr) auto / minmax(15rem, 27%) minmax(0, 1fr);
-        gap: .75rem 1.5rem;
+        --moon-size: min(18vw, 28vh);
+        --recent-size: min(4vw, 6.4vh);
+        grid-template: minmax(0, 1fr) auto / minmax(15rem, 21%) minmax(0, 1fr);
+        gap: .75rem 2%;
+        padding: .75rem 1rem;
     }
     .tambola-tray { grid-area: 1 / 2 / 3 / 3; }
-    .tambola-now { flex-direction: column; justify-content: center; text-align: center; gap: 4vh; }
-    .tambola-big { font-size: min(13vw, 25vh); }
-    .tambola-count { font-size: max(1.125rem, min(2vw, 3.6vh)); }
-    .tambola-recent { justify-content: center; font-size: max(1.1rem, min(2.4vw, 4.4vh)); }
+    .tambola-grid { --dark: min(4.3cqw, 5.7cqh); }
+    .tambola-now { gap: 3.5vh; }
+    .tambola-count { font-size: max(1.0625rem, min(1.75vw, 3.1vh)); }
+    .tambola-recent { grid-template-columns: repeat(3, 1.42em); }
 }
 
 @media (orientation: landscape) and (max-height: 30rem) {
-    .tambola { padding-block: .35rem; }
-    .tambola-now { flex-direction: row; gap: .8rem; text-align: left; }
-    .tambola-big { font-size: min(9vw, 21vh); }
-    .tambola-recent { justify-content: flex-start; flex-wrap: wrap; font-size: 1.05rem; max-width: 4.2em; }
+    .tambola { --moon-size: min(13vw, 29vh); --recent-size: min(2.9vw, 6.4vh); padding-block: .35rem; }
+    .tambola-now { flex-direction: row; gap: .8rem; }
+    .tambola-count { font-size: .9375rem; }
 }
 
-/* Browsers from before late 2022 can't measure the tray, so size the board from the screen. */
+/* On a short phone the board needs the height more, so the last numbers sit beside the moon. */
+@media (orientation: portrait) and (max-height: 45rem) {
+    .tambola-now { flex-direction: row; gap: 1.1rem; }
+    .tambola-recent { grid-template-columns: repeat(3, 1.42em); }
+}
+
+/* Browsers from before late 2022 can't measure the palace, so size the numbers from the screen. */
 @supports not (container-type: size) {
-    .tambola-grid { --cell: min(9vw, 5.4vh); }
-    @media (orientation: landscape) { .tambola-grid { --cell: min(6.4vw, 8.6vh); } }
+    .tambola-tray::before { height: 2vh; }
+    .tambola-grid { --lit: min(6.3vw, 4vh); --dark: min(5.4vw, 3.4vh); flex-basis: 120vw; gap: .3vh .5vw; padding: 1vh 1vw; box-shadow: none; }
+    @media (orientation: landscape) { .tambola-grid { --lit: min(4.4vw, 7vh); --dark: min(2.9vw, 4.7vh); } }
 }

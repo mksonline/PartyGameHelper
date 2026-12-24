@@ -12,6 +12,8 @@ public sealed class TambolaGame : IGame
 
     public string Description => "Picks the numbers from 1 to 90 at random and shows them on the board.";
 
+    public IReadOnlyList<GameCommand> Commands => [TambolaSession.PickNext];
+
     public Type BoardView => typeof(TambolaBoard);
 
     public string StyleSheet => "_content/PartyGameHelper.Games.Tambola/tambola.css";

@@ -21,8 +21,43 @@
         <p>On your phone, choose Show on TV and type</p>
         <p class="tv-code">@Code</p>
     </section>
-    <p id="lost" hidden>Lost the game server. Trying again.</p>
-    <button id="sound" class="key key-main" type="button" autofocus>Press OK to hear the numbers here</button>
+    <nav id="home" aria-label="Start" hidden>
+        <h1>@Games.First().Name</h1>
+        <button type="button" class="key key-main" data-command="@PlatformCommands.OpenLast.Id">@PlatformCommands.OpenLast.Label</button>
+        <button type="button" class="key" data-command="@PlatformCommands.StartNew.Id">@PlatformCommands.StartNew.Label</button>
+    </nav>
+    @* Outside the board, so a remote stays on the same button when the board is drawn again. *@
+    <nav id="keys" aria-label="Game buttons" hidden>
+        @foreach (var command in Games.First().Commands)
+        {
+            <button type="button" class="key key-main" data-command="@command.Id">@command.Label</button>
+        }
+        <button type="button" class="key key-wide" data-opens="winners">Winners</button>
+        <button type="button" class="key" data-command="@PlatformCommands.Reset.Id">@PlatformCommands.Reset.Label</button>
+        <button type="button" class="key" data-command="@PlatformCommands.Exit.Id">@PlatformCommands.Exit.Label</button>
+    </nav>
+    <section id="ask" role="alertdialog" aria-labelledby="ask-words" hidden>
+        <div class="sheet">
+            <p id="ask-words"></p>
+            <div class="sheet-keys">
+                <button type="button" class="key" data-command="@PlatformCommands.No.Id">@PlatformCommands.No.Label</button>
+                <button type="button" class="key key-main" data-command="@PlatformCommands.Yes.Id">@PlatformCommands.Yes.Label</button>
+            </div>
+        </div>
+    </section>
+    <section id="winners" role="dialog" aria-labelledby="winners-title" hidden>
+        <div class="sheet">
+            <h2 id="winners-title">Winners</h2>
+            <p id="no-wins">No winners saved yet.</p>
+            <ul id="wins"></ul>
+            <p id="more-wins" hidden></p>
+            <div class="sheet-keys">
+                <button type="button" class="key key-main" data-closes="winners">Close</button>
+            </div>
+        </div>
+    </section>
+    <p id="lost" hidden></p>
+    <button id="sound" class="key key-main" type="button" autofocus>Press OK for sound</button>
     <script src="tv.js"></script>
 </body>
 </html>

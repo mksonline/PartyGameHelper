@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Net.ServerSentEvents;
 using PartyGameHelper.Core;
 using PartyGameHelper.Server.Tv;
+using PartyGameHelper.UI;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace PartyGameHelper.Tests;
@@ -53,6 +54,57 @@ public class TvTests(WebApplicationFactory<Program> server) : IClassFixture<WebA
         var code = await OpenTv();
         Assert.Equal(HttpStatusCode.BadRequest, (await Put(code, state, game)).StatusCode);
     }
+
+    [Fact]
+    public async Task The_tv_gets_what_its_buttons_need()
+    {
+        var code = await OpenTv();
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        await _http.PutAsJsonAsync($"/api/screens/{code}",
+            new ScreenUpdate("tambola", "4\nSeema completed first row", null, ["yes", "no"], "Do you want to reset this game?"));
+
+        await using var tv = Watch(code, sound: false, stop.Token);
+        var shown = await Next(tv);
+        Assert.Equal(["yes", "no"], shown.Commands);
+        Assert.Equal("Do you want to reset this game?", shown.Question);
+        Assert.Equal(["Seema completed first row"], shown.Wins);
+    }
+
+    [Fact]
+    public async Task A_button_on_the_tv_reaches_only_the_phone_that_connected_last()
+    {
+        var code = await OpenTv();
+        Assert.Equal(HttpStatusCode.Conflict, (await Press(code, "pick-next")).StatusCode);
+
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var earlier = new List<string>();
+        var first = new TvScreen(_http, code).ListenAsync(id => { earlier.Add(id); return Task.CompletedTask; }, stop.Token);
+        while ((await Press(code, "reset")).StatusCode != HttpStatusCode.NoContent)
+            await Task.Delay(20, stop.Token);
+        while (earlier.Count == 0)
+            await Task.Delay(20, stop.Token);
+
+        using var second = await _http.GetAsync($"/api/screens/{code}/commands", HttpCompletionOption.ResponseHeadersRead, stop.Token);
+        using var lines = new StreamReader(await second.Content.ReadAsStreamAsync(stop.Token));
+        Assert.Equal("", await lines.ReadLineAsync(stop.Token));
+        await Press(code, "pick-next");
+        Assert.Equal("pick-next", await lines.ReadLineAsync(stop.Token));
+        Assert.Equal(["reset"], earlier);
+
+        await stop.CancelAsync();
+        await first;
+    }
+
+    [Fact]
+    public async Task Odd_commands_and_unknown_codes_are_refused()
+    {
+        var code = await OpenTv();
+        Assert.Equal(HttpStatusCode.BadRequest, (await Press(code, "a%0Ab")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Press("ZZZZZ", "pick-next")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _http.GetAsync("/api/screens/ZZZZZ/commands")).StatusCode);
+    }
+
+    private Task<HttpResponseMessage> Press(string code, string id) => _http.PostAsync($"/api/screens/{code}/commands/{id}", null);
 
     private async Task<string> OpenTv()
     {

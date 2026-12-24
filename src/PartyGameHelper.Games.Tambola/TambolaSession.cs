@@ -9,7 +9,7 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
 {
     public const int Highest = 90;
 
-    public static readonly GameCommand PickNext = new("pick-next", "Pick next",
+    public static readonly GameCommand PickNext = new("pick-next", "Pick Next",
     [
         "pick next number", "pick the next number", "pick next", "pick a number", "pick number",
         "next", "next number", "next one", "call next",

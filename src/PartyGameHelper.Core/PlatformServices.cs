@@ -21,7 +21,10 @@ public interface IAnnouncer
 /// <summary>What a second screen, such as a TV, needs in order to show the game.</summary>
 /// <param name="State">The session as saved text, or null when no session is open.</param>
 /// <param name="Announcement">Words to speak, or null for silence.</param>
-public sealed record ScreenUpdate(string GameId, string? State, string? Announcement);
+/// <param name="Commands">Ids of the commands that can run now, for a screen that has buttons.</param>
+/// <param name="Question">The question waiting for a yes or a no, or null.</param>
+public sealed record ScreenUpdate(string GameId, string? State, string? Announcement,
+    IReadOnlyList<string>? Commands = null, string? Question = null);
 
 /// <summary>The server's answer when the phone sends an update.</summary>
 /// <param name="Watching">True when a TV is showing this screen.</param>
@@ -33,4 +36,7 @@ public interface IGameScreen
 {
     /// <summary>Shows the update. Returns true if the screen speaks the announcement itself.</summary>
     Task<bool> ShowAsync(ScreenUpdate update);
+
+    /// <summary>Passes on the id of each command chosen on the screen, until told to stop.</summary>
+    Task ListenAsync(Func<string, Task> onCommand, CancellationToken stop) => Task.CompletedTask;
 }

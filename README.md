@@ -12,6 +12,7 @@ Find your computer's address on the home Wi-Fi, such as 192.168.1.20. Your firew
 
 - Phone, iPhone or Android: open `http://192.168.1.20:5168`
 - TV: open `http://192.168.1.20:5168/tv` in its browser. On the phone, choose **Show on TV** and type the code.
+  The TV's buttons work with the arrow keys and OK on a remote. The phone runs every press, so keep the game open on it.
 
 Run the tests with `dotnet test`.
 
@@ -37,7 +38,7 @@ address put into `MauiProgram.cs`.
 | `PartyGameHelper.UI` | The screens around every game: home, buttons, dialogs, full screen, sound, voice. |
 | `PartyGameHelper.Web` | The app that runs in a phone's browser. |
 | `PartyGameHelper.Android` | The same app as an installable APK, with Android's own voice and always full screen. |
-| `PartyGameHelper.Server` | Serves the app and the TV page, and passes the board from phone to TV. |
+| `PartyGameHelper.Server` | Serves the app and the TV page, passes the board from phone to TV, and button presses back. |
 
 `PartyGameHelper.Core` never refers to a game. Reset, exit, open last session, start new session, saving,
 sound and the TV come from the platform, so a new game gets them without extra work.

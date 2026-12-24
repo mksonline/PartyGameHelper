@@ -10,6 +10,7 @@ public enum TvState { Connected, NotAnswering, UnknownCode }
 public sealed class TvScreen(HttpClient server, string code) : IGameScreen
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan BeforeListeningAgain = TimeSpan.FromSeconds(2);
 
     public string Code { get; } = code.Trim().ToUpperInvariant();
 
@@ -37,6 +38,38 @@ public sealed class TvScreen(HttpClient server, string code) : IGameScreen
         {
             State = TvState.NotAnswering;
             return false;
+        }
+    }
+
+    /// <summary>Follows the buttons pressed on the TV. Connects again when the connection drops, as it does when a phone sleeps.</summary>
+    public async Task ListenAsync(Func<string, Task> onCommand, CancellationToken stop)
+    {
+        while (!stop.IsCancellationRequested)
+        {
+            try
+            {
+                using var response = await server.GetAsync(
+                    $"api/screens/{Uri.EscapeDataString(Code)}/commands", HttpCompletionOption.ResponseHeadersRead, stop);
+                if (response.StatusCode == HttpStatusCode.NotFound)
+                    return;
+
+                if (response.IsSuccessStatusCode)
+                {
+                    using var lines = new StreamReader(await response.Content.ReadAsStreamAsync(stop));
+                    while (await lines.ReadLineAsync(stop) is { } commandId)
+                    {
+                        // The server sends empty lines to keep the connection open.
+                        if (commandId.Length > 0)
+                            await onCommand(commandId);
+                    }
+                }
+            }
+            catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException)
+            {
+                // Tried again below.
+            }
+
+            await Task.Delay(BeforeListeningAgain, stop).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
         }
     }
 

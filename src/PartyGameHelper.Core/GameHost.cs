@@ -26,6 +26,7 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     private readonly Dictionary<string, IGameSession> _lastSessions = [];
     private CancellationTokenSource? _reading;
     private CancellationTokenSource? _utterance;
+    private CancellationTokenSource? _screenListening;
     private int _speaking;
 
     public IReadOnlyList<IGame> Games { get; } = games.ToList();
@@ -269,9 +270,17 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
 
     public async Task ConnectScreenAsync(IGameScreen? screen)
     {
+        _screenListening?.Cancel();
+        _screenListening = null;
         Screen = screen;
         Changed?.Invoke();
         await PresentAsync(null);
+
+        if (screen is not null && screen == Screen)
+        {
+            var listening = _screenListening = new CancellationTokenSource();
+            _ = screen.ListenAsync(RunAsync, listening.Token);
+        }
     }
 
     private async Task SaveAsync(IGameSession session)
@@ -335,7 +344,8 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         var screenSpeaks = false;
 
         if (Screen is { } screen)
-            screenSpeaks = await screen.ShowAsync(new(Game.Id, Session?.Save(), words));
+            screenSpeaks = await screen.ShowAsync(new(
+                Game.Id, Session?.Save(), words, [.. Commands.Select(c => c.Id)], Asking?.Question));
 
         stop.ThrowIfCancellationRequested();
         return words is null ? Task.CompletedTask : SpeakAsync(words, screenSpeaks);

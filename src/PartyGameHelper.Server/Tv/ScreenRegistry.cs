@@ -44,6 +44,7 @@ public sealed class TvLink(string code, TimeProvider clock)
     private readonly TimeProvider _clock = clock;
     private readonly Lock _lock = new();
     private readonly Dictionary<Channel<ScreenUpdate>, bool> _watchers = [];
+    private readonly List<Channel<string>> _phones = [];
     private ScreenUpdate? _latest;
 
     public string Code { get; } = code;
@@ -87,6 +88,40 @@ public sealed class TvLink(string code, TimeProvider clock)
 
         updates = channel.Reader;
         return new Watching(this, channel);
+    }
+
+    /// <summary>
+    /// Passes a button press on the TV to the phone that connected last, so that two phones never both act on it.
+    /// Returns false when no phone is listening.
+    /// </summary>
+    public bool Press(string commandId)
+    {
+        lock (_lock)
+        {
+            LastUsed = _clock.GetUtcNow();
+            return _phones.Count > 0 && _phones[^1].Writer.TryWrite(commandId);
+        }
+    }
+
+    /// <summary>Starts receiving the TV's button presses.</summary>
+    public IDisposable Listen(out ChannelReader<string> presses)
+    {
+        // A phone that has stopped reading must not collect presses and run them all later.
+        var channel = Channel.CreateBounded<string>(new BoundedChannelOptions(4) { FullMode = BoundedChannelFullMode.Wait });
+        lock (_lock)
+            _phones.Add(channel);
+
+        presses = channel.Reader;
+        return new Listening(this, channel);
+    }
+
+    private sealed class Listening(TvLink link, Channel<string> channel) : IDisposable
+    {
+        public void Dispose()
+        {
+            lock (link._lock)
+                link._phones.Remove(channel);
+        }
     }
 
     private sealed class Watching(TvLink link, Channel<ScreenUpdate> channel) : IDisposable

@@ -24,6 +24,12 @@ public interface IGame
     string Description { get; }
 
     /// <summary>
+    /// The game's own commands in button order. Their buttons always show, and are disabled
+    /// while <see cref="IGameSession.Commands"/> leaves them out.
+    /// </summary>
+    IReadOnlyList<GameCommand> Commands { get; }
+
+    /// <summary>
     /// Razor component that draws the game. It takes a string parameter "State" (what
     /// <see cref="IGameSession.Save"/> returned) and an optional RenderFragment "Controls".
     /// The phone and the TV both use it.

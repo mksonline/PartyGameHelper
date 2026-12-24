@@ -21,9 +21,14 @@
         <p>On your phone, choose Show on TV and type</p>
         <p class="tv-code">@Code</p>
     </section>
+    <nav id="home" aria-label="Start" hidden>
+        <h1>@Games.First().Name</h1>
+        <button type="button" class="key key-main" data-command="@PlatformCommands.OpenLast.Id">@PlatformCommands.OpenLast.Label</button>
+        <button type="button" class="key" data-command="@PlatformCommands.StartNew.Id">@PlatformCommands.StartNew.Label</button>
+    </nav>
     @* Outside the board, so a remote stays on the same button when the board is drawn again. *@
     <nav id="keys" aria-label="Game buttons" hidden>
-        @foreach (var command in Games.First().Restore("")!.Commands)
+        @foreach (var command in Games.First().Commands)
         {
             <button type="button" class="key key-main" data-command="@command.Id">@command.Label</button>
         }
@@ -35,12 +40,22 @@
         <div class="sheet">
             <p id="ask-words"></p>
             <div class="sheet-keys">
-                <button type="button" class="key" data-command="no">Keep them</button>
-                <button type="button" class="key key-main" data-command="yes">Reset</button>
+                <button type="button" class="key" data-command="@PlatformCommands.No.Id">@PlatformCommands.No.Label</button>
+                <button type="button" class="key key-main" data-command="@PlatformCommands.Yes.Id">@PlatformCommands.Yes.Label</button>
             </div>
         </div>
     </section>
-    <p id="lost" hidden>Lost the game server. Trying again.</p>
+    <section id="winners" role="dialog" aria-labelledby="winners-title" hidden>
+        <div class="sheet">
+            <h2 id="winners-title">Winners</h2>
+            <p id="no-wins">No winners saved yet.</p>
+            <ul id="wins"></ul>
+            <div class="sheet-keys">
+                <button type="button" class="key key-main" data-closes="winners">Close</button>
+            </div>
+        </div>
+    </section>
+    <p id="lost" hidden></p>
     <button id="sound" class="key key-main" type="button" autofocus>Press OK for sound</button>
     <script src="tv.js"></script>
 </body>

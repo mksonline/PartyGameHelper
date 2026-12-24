@@ -198,7 +198,7 @@
         <button type="button" class="key" disabled="@(!session.HasProgress)" @onclick="() => Run(PlatformCommands.Reset)">@PlatformCommands.Reset.Label</button>
         @if (session is IScoreKeeper)
         {
-            <HoldToTalk Prompt="Say “Seema completed first row”, then let go." OnWords="AddWinner" OnTap="() => _scoreOpen = true">Score Keeper</HoldToTalk>
+            <HoldToTalk Prompt="Say “Seema completed first row”, then let go." OnWords="AddWinner" OnTap="() => _scoreOpen = true">Winners</HoldToTalk>
         }
         <button type="button" class="key" @onclick="() => Run(PlatformCommands.Exit)">@PlatformCommands.Exit.Label</button>
     </div>;

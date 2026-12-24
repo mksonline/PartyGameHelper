@@ -93,7 +93,7 @@ window.partyGameHelper = {
                 if (finished) return;
                 finished = true;
                 clearTimeout(timer);
-                this.finishDictating = () => { };
+                this.release = null;
                 keep();
                 try { ears.abort(); } catch { }
                 // The other guesses only help when everything was said in one go.
@@ -130,7 +130,7 @@ window.partyGameHelper = {
                 keep();
                 if (!finished) timer = setTimeout(start, 100);
             };
-            this.finishDictating = () => {
+            this.release = () => {
                 released = true;
                 clearTimeout(timer);
                 if (!running) return finish();
@@ -140,7 +140,8 @@ window.partyGameHelper = {
             start();
         });
     },
-    finishDictating() { },
+    // Blazor remembers the function it finds here, so it has to stay the same one.
+    finishDictating() { this.release?.(); },
 
     canFullScreen: () => !!document.fullscreenEnabled,
     isFullScreen: () => !!document.fullscreenElement,

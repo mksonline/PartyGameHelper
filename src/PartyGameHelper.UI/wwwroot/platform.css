@@ -151,8 +151,8 @@ ol { margin: 0; padding: 0; list-style: none; }
 .notice-act button { min-height: 2.75rem; padding: 0 1.2rem; border: 0; border-radius: .5rem; background: var(--ground-deep); color: var(--paper); font: inherit; font-weight: 700; cursor: pointer; }
 
 /* Score Keeper */
-/* With a Score Keeper there are three buttons under the main one. They share its row, so the board keeps its height. */
-.play-keys:has(.hold) { grid-template-columns: 1fr 1.3fr 1fr; }
+/* With a Winners button there are three buttons under the main one. They share its row, so the board keeps its height. */
+.play-keys:has(.hold) { grid-template-columns: 1fr 1.15fr 1fr; }
 .play-keys .hold { padding-inline: .3em; font-size: 1.0625rem; }
 @media (orientation: landscape) and (min-height: 30.01rem) {
     .play-keys:has(.hold) { grid-template-columns: 1fr 1fr; min-height: 13rem; }

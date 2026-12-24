@@ -66,7 +66,7 @@ public interface IGameSession
     string Save();
 }
 
-/// <summary>A session that also keeps who won what. The platform then shows the Score Keeper button.</summary>
+/// <summary>A session that also keeps who won what. The platform then shows the Winners button.</summary>
 public interface IScoreKeeper
 {
     /// <summary>One sentence for each win, such as "Seema completed first row", oldest first.</summary>

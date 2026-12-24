@@ -81,7 +81,7 @@ that jumps up over the board. Then the game's own words follow in the normal voi
 
 Tap the microphone and say what you want, such as "Next please", "Pick next number", "Open last session",
 "Start new session", "Reset" or "Exit Tambola". The whole sentence has to be a command, so that chatter does nothing.
-Every action is spoken, such as "The next number is... number 47". Exit, Reset and starting over a game in progress
+Every action is spoken, such as "Ok! The next number is 47". Exit, Reset and starting over a game in progress
 ask first, and "Yes", "No" or a tap answers. A command asks by having a `Question`. Each command lists its phrases in C#
 (`PlatformCommands` and the game's own session), and a game lists how its name gets misheard in `NameMishearings`.
 

@@ -63,6 +63,7 @@ public sealed class VoiceControl : IVoiceListener, IDisposable
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
     private bool _microphoneOpen;
     private bool _personSpeaking;
+    private bool _answering;
 
     public VoiceControl(GameHost host, IVoiceInput input)
     {
@@ -155,18 +156,27 @@ public sealed class VoiceControl : IVoiceListener, IDisposable
         _personSpeaking = false;
 
         // Words can still arrive just after the microphone was told to close.
-        if (!IsOn || IsDictating || _host.IsSpeaking || guesses.Count == 0)
+        // Recognizers can also hand over several sentences at once. Running them all would pick numbers that nobody hears.
+        if (!IsOn || IsDictating || _answering || _host.IsSpeaking || guesses.Count == 0)
             return;
 
         var heard = new HeardWords(guesses[0], new(CommandResult.NotAvailable));
-        foreach (var guess in guesses)
+        _answering = true;
+        try
         {
-            var outcome = await _host.HearAsync(guess);
-            if (outcome.Result == CommandResult.NotAvailable)
-                continue;
+            foreach (var guess in guesses)
+            {
+                var outcome = await _host.HearAsync(guess);
+                if (outcome.Result == CommandResult.NotAvailable)
+                    continue;
 
-            heard = new(guess, outcome);
-            break;
+                heard = new(guess, outcome);
+                break;
+            }
+        }
+        finally
+        {
+            _answering = false;
         }
 
         LastHeard = heard;

@@ -129,5 +129,5 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
         return new(picked, [.. lines.Skip(1).Where(win => win.Length > 0)]);
     }
 
-    public static string Words(int number) => $"The next number is... number {number}.";
+    public static string Words(int number) => $"Ok! The next number is {number}.";
 }

@@ -150,7 +150,7 @@ public class GameHostTests
             await host.HearAsync(words);
 
         var number = _announcer.Spoken[1];
-        Assert.Matches(@"^The next number is\.\.\. number \d+\.$", number);
+        Assert.Matches(@"^Ok! The next number is \d+\.$", number);
         Assert.Equal(
         [
             "Opening the last session. 3 of 90 picked.",

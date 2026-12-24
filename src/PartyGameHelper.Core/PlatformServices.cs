@@ -11,6 +11,9 @@ public interface ISessionStore
 /// <summary>Speaks through the speakers of the device that the host is holding.</summary>
 public interface IAnnouncer
 {
+    /// <summary>True when the device made no sound for the last words it was given, for example because its voice is stuck.</summary>
+    bool IsSilent => false;
+
     /// <summary>Completes when the words have been spoken or were cut short by newer ones.</summary>
     Task SpeakAsync(string words);
 

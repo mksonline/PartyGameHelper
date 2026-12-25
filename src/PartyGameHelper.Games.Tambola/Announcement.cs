@@ -56,8 +56,8 @@ public sealed record Announcement(IReadOnlyList<string> Wins, string? Name = nul
         var read = guesses.Select(g => (Words: TambolaScore.Split(g), Read: Read(TambolaScore.Split(g)))).ToArray();
         var complete = read.Select(r => r.Read).Where(r => r.Wins.Count > 0).ToArray();
         // When the best guess is only a prize, the others are other spellings of it: "whole house" for "full house". Their
-        // names are made up.
-        var noName = read.Select(r => r.Read).FirstOrDefault(r => r != Unclear)?.Prize is not null;
+        // names are made up. "Very completed first row" does have a name, only misheard, so there another guess can have it right.
+        var noName = read.FirstOrDefault(r => r.Read != Unclear) is { Read.Prize: not null, Words: var best } && IsOnlyPrize(best);
         if (complete.Length > 0 && !noName)
             return complete.FirstOrDefault(r => known is not null && r.Wins.All(w => known.Contains(NameOf(w)))) ?? complete[0];
 
@@ -78,6 +78,24 @@ public sealed record Announcement(IReadOnlyList<string> Wins, string? Name = nul
 
         static bool Wins(string word) => TambolaScore.Winning.Contains(word.ToLowerInvariant());
     }
+
+    /// <summary>
+    /// The guess to show for checking before it is saved: the one that <see cref="Read(IReadOnlyList{string}, Announcement?, IReadOnlyCollection{string}?)"/>
+    /// understands. When it is just the missing part of <paramref name="before"/>, the whole sentence.
+    /// </summary>
+    public static string Clearest(IReadOnlyList<string> guesses, Announcement? before = null, IReadOnlyCollection<string>? known = null)
+    {
+        var read = Read(guesses, before, known);
+        if (read == before)
+            return guesses[0];
+        return guesses.FirstOrDefault(g => Read(TambolaScore.Split(g)) is var one && one.Wins.SequenceEqual(read.Wins)
+                && (one.Name, one.Prize, one.Kind) == (read.Name, read.Prize, read.Kind))
+            ?? (read.Wins is [var win] ? win : guesses[0]);
+    }
+
+    private static bool IsOnlyPrize(string[] words) =>
+        TambolaScore.FindPrize(words, announced: true) is { } found
+        && NameIn(words[..found.Start]).Length == 0 && NameIn(words[(found.Start + found.Length)..]).Length == 0;
 
     /// <summary>The name in a sentence that <see cref="Write"/> made.</summary>
     public static string NameOf(string win) => win.LastIndexOf(Between, StringComparison.Ordinal) is > 0 and var at ? win[..at] : win;

@@ -243,7 +243,9 @@ ol { margin: 0; padding: 0; list-style: none; }
 .hold-note strong { display: block; font-size: 1.5rem; line-height: 1.2; }
 .hold-note span { display: block; margin-top: .4rem; }
 .entry { pointer-events: auto; }
-.entry input.plain { flex: 1; }
+.entry .typed { flex-wrap: wrap; justify-content: center; margin-top: .75rem; padding: 0; }
+/* A line of its own, because the words have to be read before they are saved. */
+.entry input.plain { flex: 1 0 100%; }
 .entry-close { min-height: 2.75rem; padding: 0 .6rem; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 /* The button fills up while it is held, and is full when it starts to listen. */
 .hold.is-counting::before { content: ""; position: absolute; inset: 0; background: rgb(255 255 255 / .35); transform-origin: left; animation: hold-wait var(--hold-for) linear var(--hold-after) both; }

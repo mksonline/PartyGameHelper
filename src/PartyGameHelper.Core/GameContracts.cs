@@ -137,8 +137,11 @@ public interface IScoreKeeper
     IReadOnlyList<string> Wins { get; }
 
     /// <summary>Saves a win and returns the words to speak.</summary>
-    /// <param name="guesses">What was announced. Recognizers are often unsure, so there can be several guesses, best first.</param>
+    /// <param name="guesses">What was announced. There can be several guesses, best first.</param>
     string RecordWin(IReadOnlyList<string> guesses);
+
+    /// <summary>Which of the guesses to show, so that the person can check it before it is saved. There is at least one.</summary>
+    string ClearestWin(IReadOnlyList<string> guesses) => guesses[0];
 
     /// <summary>True when the last announcement still needs a name or a prize. The next one can be just that.</summary>
     bool IsWinUnfinished => false;

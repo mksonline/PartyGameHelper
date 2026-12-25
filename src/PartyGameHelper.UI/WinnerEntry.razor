@@ -1,23 +1,23 @@
-@* Opens when the Winners button has been held: say who won, or let go and type it. It has no sheet behind it, because
+@* Opens when the Winners button has been held: say who won, or let go and type it. The words
+   can be corrected until Save is pressed. It has no sheet behind it, because
    the finger is still on the button. *@
 
 <div class="hold-note entry" role="dialog" aria-label="Record a winner" @onkeydown="KeyDown">
     <div role="status">
-        <strong>@(Listening ? "Waiting to hear the winner" : Question ?? "Type the winner")</strong>
-        <span>@(Listening ? "Keep holding while you say the name and the prize. Then let go. Or let go and type."
-            : Question is null ? "The name and the prize. Or hold Winners again and speak." : "")</span>
+        <strong>@Title</strong>
+        <span>@Hint</span>
     </div>
     <form class="typed" @onsubmit="Save">
         <input class="plain" aria-label="The name and the prize" autocomplete="off" maxlength="120" @bind="_typed" @bind:event="oninput" @ref="_box" />
-        <button type="submit" class="key">Save</button>
+        <button type="submit" class="key" @ref="_save">Save</button>
+        <button type="button" class="entry-close" @onclick="OnClose">Cancel</button>
     </form>
-    <button type="button" class="entry-close" @onclick="OnClose">Cancel</button>
 </div>
 
 @code {
-    private ElementReference _box;
+    private ElementReference _box, _save;
     private string _typed = "", _heard = "";
-    private bool _listened;
+    private bool _listened, _askedAgain;
 
     /// <summary>True while the button is held and until its words are known.</summary>
     [Parameter] public bool Listening { get; set; }
@@ -27,6 +27,13 @@
 
     /// <summary>What is still missing from the last announcement, or null.</summary>
     [Parameter] public string? Question { get; set; }
+
+    private string Title => Listening ? "Waiting to hear the winner" : Question ?? (Heard.Length > 0 ? "Check the words, then press Save" : "Type the winner");
+
+    private string Hint => Listening ? "Keep holding while you say the name and the prize. Then let go. Or let go and type."
+        : Question is not null ? ""
+        : Heard.Length > 0 ? "You can change them here, or hold Winners and say it again."
+        : "The name and the prize. Or hold Winners again and speak.";
 
     [Parameter] public EventCallback<string> OnSave { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
@@ -41,9 +48,13 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // Not while the button is held, because losing the focus lets go of it.
-        if (_listened && !Listening)
+        // With words to check, Save gets the focus, so that a phone's keyboard doesn't open for nothing.
+        var (stopped, askedAgain) = (_listened && !Listening, _askedAgain);
+        (_listened, _askedAgain) = (Listening, false);
+        if (askedAgain || (stopped && Heard.Length == 0))
             await _box.FocusAsync();
-        _listened = Listening;
+        else if (stopped)
+            await _save.FocusAsync();
     }
 
     private async Task Save()
@@ -55,6 +66,7 @@
         // If something is missing, the words stay, with a space to type the rest after.
         _typed = typed + " ";
         await OnSave.InvokeAsync(typed);
+        _askedAgain = true;
     }
 
     private Task KeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;

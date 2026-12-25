@@ -159,7 +159,7 @@
 
 @if (_entry is not null && Host.Session == _entry)
 {
-    <WinnerEntry Listening="_hearingWinner" Heard="@(_hearingWinner ? Voice.DictatedSoFar : _winnerHeard)" Question="@_entryQuestion" OnSave="SaveTyped" OnClose="CloseEntry" />
+    <WinnerEntry Listening="_hearingWinner" Heard="@(_hearingWinner ? Voice.DictatedSoFar : _winnerHeard)" Question="@_entryQuestion" OnSave="SaveWinner" OnClose="CloseEntry" />
 }
 
 @if (_scoreNote is not null)
@@ -288,7 +288,7 @@
         <button type="button" class="key" disabled="@(!session.HasProgress)" title="@PlatformCommands.Reset.Label" @onclick="() => Run(PlatformCommands.Reset)"><KeyFace Label="@PlatformCommands.Reset.Label" Icon="@PlatformCommands.Reset.Icon" /></button>
         @if (session is IScoreKeeper)
         {
-            <HoldToTalk OnListen="StartWinner" OnWords="AddWinner" OnTap="OpenWinners"><KeyFace Label="Winners" Icon="@Trophy" /></HoldToTalk>
+            <HoldToTalk OnListen="StartWinner" OnWords="ShowWinner" OnTap="OpenWinners"><KeyFace Label="Winners" Icon="@Trophy" /></HoldToTalk>
         }
         <button type="button" class="key" title="@PlatformCommands.Exit.Label" @onclick="() => Run(PlatformCommands.Exit)"><KeyFace Label="@PlatformCommands.Exit.Label" Icon="@PlatformCommands.Exit.Icon" /></button>
     </div>;
@@ -326,25 +326,22 @@
         (_entry, _hearingWinner, _winnerHeard, _scoreNote) = (Host.Session, true, "", null);
     }
 
-    private async Task AddWinner(IReadOnlyList<string> guesses)
+    /// <summary>Puts what was heard in the box. It is only saved with the Save button.</summary>
+    private void ShowWinner(IReadOnlyList<string> guesses)
     {
         _hearingWinner = false;
-        // With nothing heard, or a microphone that stopped working, the box stays open to type in.
-        if (_entry is null || guesses.Count == 0 || string.IsNullOrWhiteSpace(guesses[0]))
+        // With nothing heard, or a microphone that doesn't work, the box stays open to type in.
+        if (guesses.Count == 0 || string.IsNullOrWhiteSpace(guesses[0]) || Host.Session is not IScoreKeeper keeper)
             return;
 
-        // The space is for typing what is missing after it.
-        _winnerHeard = guesses[0].Trim() + " ";
-        if (Voice.Problem is null)
-            await SaveWinner(guesses);
+        _winnerHeard = keeper.ClearestWin(guesses).Trim();
+        _entryQuestion = null;
     }
 
-    private Task SaveTyped(string words) => SaveWinner([words]);
-
     /// <summary>Saves the winner and closes the box, or keeps it open to ask for what is missing.</summary>
-    private async Task SaveWinner(IReadOnlyList<string> guesses)
+    private async Task SaveWinner(string words)
     {
-        var note = await Host.RecordWinAsync(guesses);
+        var note = await Host.RecordWinAsync([words]);
         if (Host.Session is IScoreKeeper { IsWinUnfinished: true })
         {
             _entryQuestion = note;

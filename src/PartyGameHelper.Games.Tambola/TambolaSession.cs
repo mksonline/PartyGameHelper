@@ -83,7 +83,7 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
         if (!guesses.Any(g => g.Any(char.IsLetterOrDigit)))
             return "I didn't hear a winner. Keep holding the button while you speak, then let go.";
 
-        var read = Announcement.Read(guesses, _unfinished, [.. _wins.Where(w => !IsUnfinished(w)).Select(Announcement.NameOf)]);
+        var read = Announcement.Read(guesses, _unfinished, KnownNames);
         if (read.Question is { } missing)
         {
             _unfinished = read;
@@ -108,6 +108,10 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
         _moment = new(MomentKind.BigWin);
         return $"Saved. {string.Join(". ", wins)}.";
     }
+
+    private string[] KnownNames => [.. _wins.Where(w => !IsUnfinished(w)).Select(Announcement.NameOf)];
+
+    public string ClearestWin(IReadOnlyList<string> guesses) => Announcement.Clearest(guesses, _unfinished, KnownNames);
 
     public bool IsWinUnfinished => _unfinished is not null;
 

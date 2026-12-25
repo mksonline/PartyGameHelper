@@ -157,6 +157,26 @@ public class ScoreKeeperTests
         Assert.Equal(["Prasun completed first row", "Prasun completed full house"], session.Wins);
     }
 
+    [Theory]
+    [InlineData("Mary completed first row", "very completed first row", "Mary completed first row")]
+    [InlineData("Mary completed", "very completed", "Mary completed")]
+    [InlineData("full house", "full house", "whole house", "call full house")]
+    [InlineData("Seema first row", "Seema first row", "Sima first row")]
+    [InlineData("hello there how are you", "hello there how are you", "yellow there how are you")]
+    public void The_clearest_guess_is_shown_before_saving(string shown, params string[] guesses) =>
+        Assert.Equal(shown, new TambolaSession().ClearestWin(guesses));
+
+    [Fact]
+    public void The_missing_part_is_shown_as_a_whole_sentence()
+    {
+        var session = new TambolaSession();
+        session.RecordWin(["Seema completed"]);
+        Assert.Equal("Seema completed first row", session.ClearestWin(["fast", "first row"]));
+        Assert.Equal("Raj completed full house", session.ClearestWin(["Raj completed full house"]));
+        Assert.Equal("hello", session.ClearestWin(["hello"]));
+        Assert.Empty(session.Wins);
+    }
+
     [Fact]
     public void A_cancelled_announcement_is_forgotten()
     {

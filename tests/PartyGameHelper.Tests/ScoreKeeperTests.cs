@@ -46,20 +46,20 @@ public class ScoreKeeperTests
     }
 
     [Theory]
-    [InlineData("Seema completed", "What did Seema win? Hold Winners and say the prize.")]
-    [InlineData("Seema", "What did Seema win? Hold Winners and say the prize.")]
-    [InlineData("Seema completed first road", "What did Seema win? Hold Winners and say the prize.")]
-    [InlineData("the winner is Seema", "What did Seema win? Hold Winners and say the prize.")]
-    [InlineData("won by Seema", "What did Seema win? Hold Winners and say the prize.")]
-    [InlineData("Seema completed row", "Which row did Seema complete? Hold Winners and say first, second or third.")]
-    [InlineData("Seema completed the fourth row", "Which row did Seema complete? Hold Winners and say first, second or third.")]
-    [InlineData("Seema won a column", "Which column did Seema complete? Hold Winners and say its number.")]
-    [InlineData("she completed full house", "Who completed full house? Hold Winners and say the name.")]
-    [InlineData("full house", "Who completed full house? Hold Winners and say the name.")]
-    [InlineData("completed", "I need a name and a prize, so nothing was saved. Hold Winners and say both.")]
-    [InlineData("hello everyone", "I need a name and a prize, so nothing was saved. Hold Winners and say both.")]
-    [InlineData("we are going to have tea after this game", "I need a name and a prize, so nothing was saved. Hold Winners and say both.")]
-    [InlineData("Seema first row Raj", "I need a name and a prize, so nothing was saved. Hold Winners and say both.")]
+    [InlineData("Seema completed", "What did Seema win? Hold Winners to say the prize, or type it.")]
+    [InlineData("Seema", "What did Seema win? Hold Winners to say the prize, or type it.")]
+    [InlineData("Seema completed first road", "What did Seema win? Hold Winners to say the prize, or type it.")]
+    [InlineData("the winner is Seema", "What did Seema win? Hold Winners to say the prize, or type it.")]
+    [InlineData("won by Seema", "What did Seema win? Hold Winners to say the prize, or type it.")]
+    [InlineData("Seema completed row", "Which row did Seema complete? Hold Winners to say first, second or third, or type it.")]
+    [InlineData("Seema completed the fourth row", "Which row did Seema complete? Hold Winners to say first, second or third, or type it.")]
+    [InlineData("Seema won a column", "Which column did Seema complete? Hold Winners to say its number, or type it.")]
+    [InlineData("she completed full house", "Who completed full house? Hold Winners to say the name, or type it.")]
+    [InlineData("full house", "Who completed full house? Hold Winners to say the name, or type it.")]
+    [InlineData("completed", "I need a name and a prize, so nothing was saved. Hold Winners to say both, or type them.")]
+    [InlineData("hello everyone", "I need a name and a prize, so nothing was saved. Hold Winners to say both, or type them.")]
+    [InlineData("we are going to have tea after this game", "I need a name and a prize, so nothing was saved. Hold Winners to say both, or type them.")]
+    [InlineData("Seema first row Raj", "I need a name and a prize, so nothing was saved. Hold Winners to say both, or type them.")]
     public void Asks_for_what_is_missing_and_saves_nothing(string said, string question)
     {
         var session = new TambolaSession();
@@ -138,7 +138,7 @@ public class ScoreKeeperTests
     {
         string[] house = ["Full House", "whole house", "call house", "Paul house"];
         var session = new TambolaSession();
-        Assert.Equal("Who completed full house? Hold Winners and say the name.", session.RecordWin(house));
+        Assert.Equal("Who completed full house? Hold Winners to say the name, or type it.", session.RecordWin(house));
         session.RecordWin(["Mary"]);
         session.RecordWin(["Seema completed"]);
         session.RecordWin(["second full house", "Paul second full house"]);
@@ -158,6 +158,19 @@ public class ScoreKeeperTests
     }
 
     [Fact]
+    public void A_cancelled_announcement_is_forgotten()
+    {
+        var session = new TambolaSession();
+        session.RecordWin(["Seema completed"]);
+        Assert.True(session.IsWinUnfinished);
+        session.ForgetUnfinishedWin();
+        Assert.StartsWith("Who completed first row?", session.RecordWin(["first row"]));
+        session.RecordWin(["Raj"]);
+        Assert.False(session.IsWinUnfinished);
+        Assert.Equal(["Raj completed first row"], session.Wins);
+    }
+
+    [Fact]
     public void The_next_number_drops_an_unfinished_announcement()
     {
         var session = new TambolaSession();
@@ -171,7 +184,7 @@ public class ScoreKeeperTests
     public void Saves_nothing_without_a_name_or_words()
     {
         var session = new TambolaSession();
-        Assert.Equal("Who completed first row? Hold Winners and say the name.", session.RecordWin(["completed first row"]));
+        Assert.Equal("Who completed first row? Hold Winners to say the name, or type it.", session.RecordWin(["completed first row"]));
         Assert.Equal("I didn't hear a winner. Keep holding the button while you speak, then let go.", session.RecordWin([]));
         Assert.Empty(session.Wins);
     }

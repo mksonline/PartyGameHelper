@@ -140,6 +140,12 @@ public interface IScoreKeeper
     /// <param name="guesses">What was announced. Recognizers are often unsure, so there can be several guesses, best first.</param>
     string RecordWin(IReadOnlyList<string> guesses);
 
+    /// <summary>True when the last announcement still needs a name or a prize. The next one can be just that.</summary>
+    bool IsWinUnfinished => false;
+
+    /// <summary>Drops the last announcement if it still needs something.</summary>
+    void ForgetUnfinishedWin() { }
+
     /// <summary>True when who won or what was won isn't clear from the saved sentence.</summary>
     bool IsUnfinished(string win) => false;
 

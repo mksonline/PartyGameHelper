@@ -41,11 +41,11 @@ public sealed record Announcement(IReadOnlyList<string> Wins, string? Name = nul
     public string? Question => this switch
     {
         { Wins.Count: > 0 } => null,
-        { Name: { } name, Kind: "row" } => $"Which row did {name} complete? Hold Winners and say first, second or third.",
-        { Name: { } name, Kind: { } kind } => $"Which {kind} did {name} complete? Hold Winners and say its number.",
-        { Name: { } name } => $"What did {name} win? Hold Winners and say the prize.",
-        { Prize: { } prize } => $"Who completed {prize}? Hold Winners and say the name.",
-        _ => "I need a name and a prize, so nothing was saved. Hold Winners and say both.",
+        { Name: { } name, Kind: "row" } => $"Which row did {name} complete? Hold Winners to say first, second or third, or type it.",
+        { Name: { } name, Kind: { } kind } => $"Which {kind} did {name} complete? Hold Winners to say its number, or type it.",
+        { Name: { } name } => $"What did {name} win? Hold Winners to say the prize, or type it.",
+        { Prize: { } prize } => $"Who completed {prize}? Hold Winners to say the name, or type it.",
+        _ => "I need a name and a prize, so nothing was saved. Hold Winners to say both, or type them.",
     };
 
     /// <summary>Reads what was said, using the first guess that has a name and a prize, unless the best guess has no name.</summary>

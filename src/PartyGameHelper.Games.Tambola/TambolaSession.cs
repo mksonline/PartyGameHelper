@@ -109,6 +109,10 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
         return $"Saved. {string.Join(". ", wins)}.";
     }
 
+    public bool IsWinUnfinished => _unfinished is not null;
+
+    public void ForgetUnfinishedWin() => _unfinished = null;
+
     public bool IsUnfinished(string win) => Announcement.Read([win]).Question is not null;
 
     public string? CorrectWin(string win, string words)

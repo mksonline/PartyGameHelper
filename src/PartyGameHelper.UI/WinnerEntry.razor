@@ -1,0 +1,61 @@
+@* Opens when the Winners button has been held: say who won, or let go and type it. It has no sheet behind it, because
+   the finger is still on the button. *@
+
+<div class="hold-note entry" role="dialog" aria-label="Record a winner" @onkeydown="KeyDown">
+    <div role="status">
+        <strong>@(Listening ? "Waiting to hear the winner" : Question ?? "Type the winner")</strong>
+        <span>@(Listening ? "Keep holding while you say the name and the prize. Then let go. Or let go and type."
+            : Question is null ? "The name and the prize. Or hold Winners again and speak." : "")</span>
+    </div>
+    <form class="typed" @onsubmit="Save">
+        <input class="plain" aria-label="The name and the prize" autocomplete="off" maxlength="120" @bind="_typed" @bind:event="oninput" @ref="_box" />
+        <button type="submit" class="key">Save</button>
+    </form>
+    <button type="button" class="entry-close" @onclick="OnClose">Cancel</button>
+</div>
+
+@code {
+    private ElementReference _box;
+    private string _typed = "", _heard = "";
+    private bool _listened;
+
+    /// <summary>True while the button is held and until its words are known.</summary>
+    [Parameter] public bool Listening { get; set; }
+
+    /// <summary>What was heard, or blank. It goes in the box, where it can be corrected.</summary>
+    [Parameter] public string Heard { get; set; } = "";
+
+    /// <summary>What is still missing from the last announcement, or null.</summary>
+    [Parameter] public string? Question { get; set; }
+
+    [Parameter] public EventCallback<string> OnSave { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (Heard != _heard && Heard.Length > 0)
+            _typed = Heard;
+        _heard = Heard;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Not while the button is held, because losing the focus lets go of it.
+        if (_listened && !Listening)
+            await _box.FocusAsync();
+        _listened = Listening;
+    }
+
+    private async Task Save()
+    {
+        var typed = _typed.Trim();
+        if (typed.Length == 0)
+            return;
+
+        // If something is missing, the words stay, with a space to type the rest after.
+        _typed = typed + " ";
+        await OnSave.InvokeAsync(typed);
+    }
+
+    private Task KeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
+}

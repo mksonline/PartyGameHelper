@@ -391,6 +391,24 @@ public class VoiceControlTests
     }
 
     [Fact]
+    public async Task Holding_a_button_shows_the_words_as_they_are_heard()
+    {
+        using var held = new CancellationTokenSource();
+        var shown = new List<string>();
+        _voice.Changed += () => shown.Add(_voice.DictatedSoFar);
+        var taking = _voice.DictateAsync(held.Token);
+        _microphone.SoFar!("Seema");
+        _microphone.SoFar("Seema");
+        _microphone.SoFar("Seema first row");
+        held.Cancel();
+        await taking;
+        _microphone.SoFar("too late");
+
+        Assert.Equal(["", "Seema", "Seema first row", ""], shown);
+        Assert.Equal("", _voice.DictatedSoFar);
+    }
+
+    [Fact]
     public async Task Holding_a_button_reports_a_blocked_microphone()
     {
         _microphone.Dictated = new([], VoiceProblem.NotAllowed);
@@ -471,10 +489,13 @@ public class VoiceControlTests
             return Task.CompletedTask;
         }
 
+        public Action<string>? SoFar { get; private set; }
+
         public Dictation Dictated { get; set; } = new([]);
 
-        public async Task<Dictation> DictateAsync(CancellationToken release)
+        public async Task<Dictation> DictateAsync(CancellationToken release, Action<string> soFar)
         {
+            SoFar = soFar;
             var released = new TaskCompletionSource();
             using var _ = release.Register(released.SetResult);
             await released.Task;

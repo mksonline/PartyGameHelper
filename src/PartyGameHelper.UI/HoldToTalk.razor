@@ -1,4 +1,5 @@
-@* A button with two uses. A tap does one thing. Held for a few seconds, it listens until it is let go. *@
+@* A button with two uses. A tap does one thing. Held for a few seconds, it listens until it is let go.
+   Until then it may still be a tap, so the button only fills up. *@
 @implements IDisposable
 @inject VoiceControl Voice
 
@@ -10,15 +11,6 @@
     @ChildContent
 </button>
 
-@* Nothing pops up before the hold is complete, because until then it may still be a tap. The button fills up instead. *@
-@if (_pressed && Voice.IsDictating)
-{
-    <div class="hold-note" role="status">
-        <strong>@Prompt</strong>
-        <span>@Example</span>
-    </div>
-}
-
 @code {
     /// <summary>How long before the button starts to fill, so that a tap doesn't show it.</summary>
     private static readonly TimeSpan ShortTap = TimeSpan.FromMilliseconds(300);
@@ -28,14 +20,11 @@
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    /// <summary>Shown while it listens. Not spoken, because the app would talk over the person.</summary>
-    [Parameter, EditorRequired] public string Prompt { get; set; } = "";
-
-    /// <summary>What to do, shown below the prompt.</summary>
-    [Parameter] public string Example { get; set; } = "";
-
     /// <summary>How long to hold before it listens.</summary>
     [Parameter] public TimeSpan HoldFor { get; set; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>Held long enough. It listens from now on.</summary>
+    [Parameter] public EventCallback OnListen { get; set; }
 
     /// <summary>What was said, best guess first. Empty when nothing was heard.</summary>
     [Parameter, EditorRequired] public EventCallback<IReadOnlyList<string>> OnWords { get; set; }
@@ -62,6 +51,7 @@
             return;
         }
 
+        await OnListen.InvokeAsync();
         var words = await Voice.DictateAsync(held.Token);
         _held = null;
         await OnWords.InvokeAsync(words);

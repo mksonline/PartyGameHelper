@@ -157,6 +157,11 @@
     <ScoreDialog Score="winners" OnClose="CloseWinners" />
 }
 
+@if (_entry is not null && Host.Session == _entry)
+{
+    <WinnerEntry Listening="_hearingWinner" Heard="@(_hearingWinner ? Voice.DictatedSoFar : _winnerHeard)" Question="@_entryQuestion" OnSave="SaveTyped" OnClose="CloseEntry" />
+}
+
 @if (_scoreNote is not null)
 {
     <div class="hold-note" role="status"><strong>@_scoreNote</strong></div>
@@ -184,8 +189,10 @@
     private GameCommand? _resting;
     private Reaction? _burst;
     private object _burstKey = new();
-    private string? _scoreNote;
-    private bool _ready, _awake, _tvOpen, _scoreOpen, _canFullScreen, _fullScreen, _guarded;
+    private string? _scoreNote, _entryQuestion;
+    private string _winnerHeard = "";
+    private IGameSession? _entry;
+    private bool _ready, _awake, _tvOpen, _scoreOpen, _canFullScreen, _fullScreen, _guarded, _hearingWinner;
 
     private TvScreen? Tv => Host.Screen as TvScreen;
 
@@ -281,7 +288,7 @@
         <button type="button" class="key" disabled="@(!session.HasProgress)" title="@PlatformCommands.Reset.Label" @onclick="() => Run(PlatformCommands.Reset)"><KeyFace Label="@PlatformCommands.Reset.Label" Icon="@PlatformCommands.Reset.Icon" /></button>
         @if (session is IScoreKeeper)
         {
-            <HoldToTalk Prompt="Waiting to hear the winner" Example="Keep holding while you say the name and the prize. Then let go." OnWords="AddWinner" OnTap="OpenWinners"><KeyFace Label="Winners" Icon="@Trophy" /></HoldToTalk>
+            <HoldToTalk OnListen="StartWinner" OnWords="AddWinner" OnTap="OpenWinners"><KeyFace Label="Winners" Icon="@Trophy" /></HoldToTalk>
         }
         <button type="button" class="key" title="@PlatformCommands.Exit.Label" @onclick="() => Run(PlatformCommands.Exit)"><KeyFace Label="@PlatformCommands.Exit.Label" Icon="@PlatformCommands.Exit.Icon" /></button>
     </div>;
@@ -301,6 +308,7 @@
     /// <summary>Shows the winners and reads them out, as asking "who won what" does.</summary>
     private async Task OpenWinners()
     {
+        CloseEntry();
         (_scoreOpen, _scoreNote) = (true, null);
         await Host.HearAsync("who won what");
     }
@@ -311,17 +319,49 @@
         await Host.HushAsync();
     }
 
+    private void StartWinner()
+    {
+        if (_entry is null || _entry != Host.Session)
+            _entryQuestion = null;
+        (_entry, _hearingWinner, _winnerHeard, _scoreNote) = (Host.Session, true, "", null);
+    }
+
     private async Task AddWinner(IReadOnlyList<string> guesses)
     {
-        // A problem with the microphone has its own notice.
-        if (Voice.Problem is not null)
+        _hearingWinner = false;
+        // With nothing heard, or a microphone that stopped working, the box stays open to type in.
+        if (_entry is null || guesses.Count == 0 || string.IsNullOrWhiteSpace(guesses[0]))
             return;
 
-        var note = _scoreNote = await Host.RecordWinAsync(guesses);
+        // The space is for typing what is missing after it.
+        _winnerHeard = guesses[0].Trim() + " ";
+        if (Voice.Problem is null)
+            await SaveWinner(guesses);
+    }
+
+    private Task SaveTyped(string words) => SaveWinner([words]);
+
+    /// <summary>Saves the winner and closes the box, or keeps it open to ask for what is missing.</summary>
+    private async Task SaveWinner(IReadOnlyList<string> guesses)
+    {
+        var note = await Host.RecordWinAsync(guesses);
+        if (Host.Session is IScoreKeeper { IsWinUnfinished: true })
+        {
+            _entryQuestion = note;
+            return;
+        }
+
+        (_entry, _scoreNote) = (null, note);
         StateHasChanged();
         await Task.Delay(ScoreNoteStays);
         if (_scoreNote == note)
             _scoreNote = null;
+    }
+
+    private void CloseEntry()
+    {
+        (_entry as IScoreKeeper)?.ForgetUnfinishedWin();
+        _entry = null;
     }
 
     private void OnHeard(HeardWords heard) => Refresh();

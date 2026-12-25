@@ -229,7 +229,7 @@ ol { margin: 0; padding: 0; list-style: none; }
 .sheet-keys .key { flex: 1; }
 .sheet :focus-visible { outline-color: var(--ground); }
 .sheet label { display: block; margin-top: 1rem; font-weight: 700; }
-.sheet input { width: 100%; padding: .3rem .8rem; border: 3px solid var(--ground); border-radius: .6rem; background: #fff; color: var(--ground-deep); font: inherit; font-size: 2rem; font-weight: 700; line-height: 1.3; letter-spacing: .2em; text-transform: uppercase; }
+.sheet input, .entry input { width: 100%; padding: .3rem .8rem; border: 3px solid var(--ground); border-radius: .6rem; background: #fff; color: var(--ground-deep); font: inherit; font-size: 2rem; font-weight: 700; line-height: 1.3; letter-spacing: .2em; text-transform: uppercase; }
 .sheet .address { font-size: 1.25rem; font-weight: 700; overflow-wrap: anywhere; }
 .sheet .problem { color: #a80038; font-weight: 700; }
 
@@ -242,10 +242,13 @@ ol { margin: 0; padding: 0; list-style: none; }
 .hold-note { position: fixed; z-index: 11; top: calc(env(safe-area-inset-top) + 4rem); left: 50%; width: calc(100% - 2rem); max-width: 30rem; transform: translateX(-50%); padding: 1rem 1.25rem; border-radius: 1rem; background: var(--paper); color: var(--ground-deep); box-shadow: 0 .5rem 2rem rgb(0 0 0 / .5); text-align: center; pointer-events: none; }
 .hold-note strong { display: block; font-size: 1.5rem; line-height: 1.2; }
 .hold-note span { display: block; margin-top: .4rem; }
+.entry { pointer-events: auto; }
+.entry input.plain { flex: 1; }
+.entry-close { min-height: 2.75rem; padding: 0 .6rem; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 /* The button fills up while it is held, and is full when it starts to listen. */
 .hold.is-counting::before { content: ""; position: absolute; inset: 0; background: rgb(255 255 255 / .35); transform-origin: left; animation: hold-wait var(--hold-for) linear var(--hold-after) both; }
 @keyframes hold-wait { from { transform: scaleX(0); } }
-.sheet input.plain { min-width: 0; font-size: 1.1875rem; letter-spacing: 0; text-transform: none; }
+.sheet input.plain, .entry input.plain { min-width: 0; font-size: 1.1875rem; letter-spacing: 0; text-transform: none; }
 .typed { display: flex; gap: .75rem; margin-top: .3rem; padding-bottom: .4rem; }
 .wins { max-height: 40vh; overflow: auto; margin: 1rem 0 0; padding: 0; list-style: none; }
 .wins-hint button { padding: .5rem 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }

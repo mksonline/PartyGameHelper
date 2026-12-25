@@ -137,8 +137,10 @@ goes back. Both also work on the TV.
 
 Tap **Winners** to see and hear who won what. Hold it for 3 seconds, keep holding while you say "Seema completed first row", then let go, and the
 win is saved as text with the session. No sound is kept. The usual prizes get one standard wording, so "2nd line" is
-saved as "second row". A win is saved only when both
-the name and the prize are clear. Otherwise the app asks for the missing part, and the next announcement can be just that.
+saved as "second row". A box opens at the same time. It fills with what the app hears, and
+you can let go and type instead. A win is saved only when both
+the name and the prize are clear. Otherwise the words stay in the box to correct, and the app asks for the missing part. The
+next announcement can be just that.
 `TambolaScore` lists the prizes. "Change" beside a
 saved win corrects its name or prize. "Who won what", "who completed first row"
 and "what did Seema win" are answered out loud.

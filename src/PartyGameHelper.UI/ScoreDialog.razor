@@ -12,7 +12,11 @@
             @foreach (var win in Score.Wins)
             {
                 <li @key="win">
-                    <span>@win</span>
+                    <span>@win @if (Score.IsUnfinished(win))
+                        {
+                            <small>The name or the prize isn't clear.</small>
+                        }</span>
+                    <button type="button" aria-label="Change: @win" @onclick="() => Change(win)">Change</button>
                     <button type="button" aria-label="Remove: @win" @onclick="() => Host.RemoveWinAsync(win)">Remove</button>
                 </li>
             }
@@ -21,7 +25,7 @@
     @if (_typing)
     {
         <form @onsubmit="AddTyped">
-            <label for="typed-win">Type the name and the prize</label>
+            <label for="typed-win">@(_changing is null ? "Type the name and the prize" : "Correct the name or the prize")</label>
             <div class="typed">
                 <input id="typed-win" class="plain" autocomplete="off" maxlength="120" @bind="_typed" />
                 <button type="submit" class="key">Save</button>
@@ -31,7 +35,7 @@
     }
     else
     {
-        <p class="wins-hint">To record a winner, hold the Winners button for 3 seconds and keep holding while you speak, or <button type="button" @onclick="() => _typing = true">type it</button>.</p>
+        <p class="wins-hint">To record a winner, hold the Winners button for 3 seconds and keep holding while you speak, or <button type="button" @onclick="() => Change(null)">type it</button>.</p>
     }
 
     <div class="sheet-keys">
@@ -45,18 +49,25 @@
 
 @code {
     private string _typed = "";
-    private string? _reply;
+    private string? _reply, _changing;
     private bool _typing;
 
     [Parameter, EditorRequired] public IScoreKeeper Score { get; set; } = null!;
     [Parameter] public EventCallback OnClose { get; set; }
 
+    /// <summary>Opens the form for a saved win, or for a new one.</summary>
+    private void Change(string? win) => (_changing, _typed, _reply, _typing) = (win, win ?? "", null, true);
+
     private async Task AddTyped()
     {
         var typed = _typed.Trim();
-        _typed = "";
-        if (typed.Length > 0)
-            _reply = await Host.RecordWinAsync([typed]);
+        if (typed.Length == 0)
+            return;
+
+        _reply = _changing is null ? await Host.RecordWinAsync([typed]) : await Host.CorrectWinAsync(_changing, typed);
+        // A correction that wasn't clear stays in the form, to be finished.
+        if (_changing is null || !Score.Wins.Contains(_changing))
+            (_changing, _typed) = (null, "");
     }
 
     private Task ReadOut() => Host.HearAsync("who won what");

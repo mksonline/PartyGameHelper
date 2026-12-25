@@ -93,6 +93,56 @@ public class ScoreKeeperTests
         Assert.Equal([saved], session.Wins);
     }
 
+    private static TambolaSession Old() => TambolaSession.Restore("12,5,47\nPasssoon completed\nSeema completed first row")!;
+
+    [Fact]
+    public void An_old_win_without_a_prize_is_marked_and_said_to_be_unclear()
+    {
+        var session = Old();
+        Assert.Equal([true, false], session.Wins.Select(session.IsUnfinished));
+        Assert.Equal(["Passsoon completed, but the prize isn't clear. Seema completed first row."], session.Answer("who won what")!);
+    }
+
+    [Theory]
+    [InlineData("Prasun completed full house", "Prasun completed full house")]
+    [InlineData("Passsoon completed full house", "Passsoon completed full house")]
+    [InlineData("full house", "Passsoon completed full house")]
+    public void An_old_win_can_be_corrected_in_place(string words, string expected)
+    {
+        var session = Old();
+        Assert.Equal($"Changed. {expected}.", session.CorrectWin("Passsoon completed", words));
+        Assert.Equal([expected, "Seema completed first row"], session.Wins);
+    }
+
+    [Fact]
+    public void A_correction_that_is_not_clear_changes_nothing()
+    {
+        var session = Old();
+        Assert.StartsWith("I need", session.CorrectWin("Seema completed first row", "Seema completed"));
+        Assert.StartsWith("I need", session.CorrectWin("Passsoon completed", "Prasun completed"));
+        Assert.StartsWith("Already saved.", session.CorrectWin("Passsoon completed", "Seema completed first row"));
+        Assert.Null(session.CorrectWin("Raj completed first row", "Raj completed full house"));
+        Assert.Equal(Old().Wins, session.Wins);
+    }
+
+    [Fact]
+    public void Announcing_the_prize_again_replaces_the_old_win_without_one()
+    {
+        var session = Old();
+        session.RecordWin(["Passsoon completed full house"]);
+        Assert.Equal(["Seema completed first row", "Passsoon completed full house"], session.Wins);
+    }
+
+    [Fact]
+    public void A_guess_with_a_name_that_has_won_before_is_preferred()
+    {
+        var session = new TambolaSession();
+        string[] guesses = ["Passsoon completed full house", "Prasun completed full house"];
+        session.RecordWin(["Prasun completed first row"]);
+        session.RecordWin(guesses);
+        Assert.Equal(["Prasun completed first row", "Prasun completed full house"], session.Wins);
+    }
+
     [Fact]
     public void The_next_number_drops_an_unfinished_announcement()
     {

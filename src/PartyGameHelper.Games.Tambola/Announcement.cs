@@ -12,6 +12,7 @@ namespace PartyGameHelper.Games.Tambola;
 /// <param name="Kind">"row" or "column", when it wasn't said which one.</param>
 public sealed record Announcement(IReadOnlyList<string> Wins, string? Name = null, string? Prize = null, string? Kind = null)
 {
+    private const string Between = " completed ";
     private const int LongestName = 60;
     private const int MostWordsInName = 6;
 
@@ -48,12 +49,14 @@ public sealed record Announcement(IReadOnlyList<string> Wins, string? Name = nul
     };
 
     /// <summary>Reads what was said, using the first guess that has a name and a prize.</summary>
+    /// <param name="known">The names in the saved wins. A guess with one of these is more likely right than a new spelling.</param>
     /// <param name="before">What was understood the last time, when a part was missing. The words can be just that part.</param>
-    public static Announcement Read(IReadOnlyList<string> guesses, Announcement? before = null)
+    public static Announcement Read(IReadOnlyList<string> guesses, Announcement? before = null, IReadOnlyCollection<string>? known = null)
     {
         var read = guesses.Select(g => (Words: TambolaScore.Split(g), Read: Read(TambolaScore.Split(g)))).ToArray();
-        if (read.FirstOrDefault(r => r.Read.Wins.Count > 0).Read is { } complete)
-            return complete;
+        var complete = read.Select(r => r.Read).Where(r => r.Wins.Count > 0).ToArray();
+        if (complete.Length > 0)
+            return complete.FirstOrDefault(r => known is not null && r.Wins.All(w => known.Contains(NameOf(w)))) ?? complete[0];
 
         if (before is not null)
         {
@@ -72,6 +75,9 @@ public sealed record Announcement(IReadOnlyList<string> Wins, string? Name = nul
 
         static bool Wins(string word) => TambolaScore.Winning.Contains(word.ToLowerInvariant());
     }
+
+    /// <summary>The name in a sentence that <see cref="Write"/> made.</summary>
+    public static string NameOf(string win) => win.LastIndexOf(Between, StringComparison.Ordinal) is > 0 and var at ? win[..at] : win;
 
     private static Announcement Read(string[] words)
     {
@@ -146,5 +152,5 @@ public sealed record Announcement(IReadOnlyList<string> Wins, string? Name = nul
         return string.Join(' ', name.Select(w => w.Equals("and", StringComparison.OrdinalIgnoreCase) ? "and" : char.ToUpperInvariant(w[0]) + w[1..]));
     }
 
-    private static string Write(string name, string prize) => $"{(name.Length <= LongestName ? name : name[..LongestName].TrimEnd())} completed {prize}";
+    private static string Write(string name, string prize) => $"{(name.Length <= LongestName ? name : name[..LongestName].TrimEnd())}{Between}{prize}";
 }

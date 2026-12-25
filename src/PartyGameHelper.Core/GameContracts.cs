@@ -140,6 +140,15 @@ public interface IScoreKeeper
     /// <param name="guesses">What was announced. Recognizers are often unsure, so there can be several guesses, best first.</param>
     string RecordWin(IReadOnlyList<string> guesses);
 
+    /// <summary>True when who won or what was won isn't clear from the saved sentence.</summary>
+    bool IsUnfinished(string win) => false;
+
+    /// <summary>
+    /// Corrects the name or the prize of a win. Returns the words to speak, or null when the win isn't there. When the new
+    /// words aren't clear either, the reply asks for the missing part and the win stays as it was.
+    /// </summary>
+    string? CorrectWin(string win, string words) => null;
+
     /// <summary>Takes back a win and returns the words to speak, or null when it isn't there.</summary>
     string? RemoveWin(string win);
 }

@@ -75,7 +75,10 @@ public interface IGameSession
     /// </summary>
     string? Hear(string words) => null;
 
-    /// <summary>Sentences for <see cref="Hear"/> and <see cref="Answer"/> to suggest to someone who has just turned on the microphone.</summary>
+    /// <summary>
+    /// What to suggest to someone who has just turned on the microphone, shown after "Say". Exact words go in quotes. Leave
+    /// out made-up names, because people read them out loud.
+    /// </summary>
     IReadOnlyList<string> Examples => [];
 
     /// <summary>

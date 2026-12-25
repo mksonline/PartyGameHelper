@@ -205,9 +205,8 @@
 
     // The first phrase of each command is the one to teach.
     private string Suggestions => string.Join(" or ", (Host.Session?.Examples ?? [])
-        .Concat(Host.Commands.Select(c => c.Phrases[0].Replace("{game}", Host.Game.Name)))
-        .Take(2)
-        .Select(p => $"“{char.ToUpperInvariant(p[0])}{p[1..]}”"));
+        .Concat(Host.Commands.Select(c => c.Phrases[0].Replace("{game}", Host.Game.Name)).Select(p => $"“{char.ToUpperInvariant(p[0])}{p[1..]}”"))
+        .Take(2));
 
     private static string Shorten(string words) => words.Length <= 40 ? words : words[..40].TrimEnd() + "…";
 
@@ -282,7 +281,7 @@
         <button type="button" class="key" disabled="@(!session.HasProgress)" title="@PlatformCommands.Reset.Label" @onclick="() => Run(PlatformCommands.Reset)"><KeyFace Label="@PlatformCommands.Reset.Label" Icon="@PlatformCommands.Reset.Icon" /></button>
         @if (session is IScoreKeeper)
         {
-            <HoldToTalk Prompt="Waiting to hear the winner" Example="Keep holding while you say “Seema completed first row”. Then let go." OnWords="AddWinner" OnTap="OpenWinners"><KeyFace Label="Winners" Icon="@Trophy" /></HoldToTalk>
+            <HoldToTalk Prompt="Waiting to hear the winner" Example="Keep holding while you say the name and the prize. Then let go." OnWords="AddWinner" OnTap="OpenWinners"><KeyFace Label="Winners" Icon="@Trophy" /></HoldToTalk>
         }
         <button type="button" class="key" title="@PlatformCommands.Exit.Label" @onclick="() => Run(PlatformCommands.Exit)"><KeyFace Label="@PlatformCommands.Exit.Label" Icon="@PlatformCommands.Exit.Icon" /></button>
     </div>;

@@ -30,6 +30,9 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
     private readonly List<string> _wins;
     private Moment? _moment;
 
+    /// <summary>The last announcement, while its name or prize is still missing. The next number drops it.</summary>
+    private Announcement? _unfinished;
+
     public TambolaSession() : this([], []) { }
 
     private TambolaSession(List<int> picked, List<string> wins) => (_picked, _wins) = (picked, wins);
@@ -58,6 +61,7 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
         var left = Enumerable.Range(1, Highest).Except(_picked).ToArray();
         var number = left[RandomNumberGenerator.GetInt32(left.Length)];
         _picked.Add(number);
+        _unfinished = null;
         _moment = new(IsOver ? MomentKind.Finale
             : _picked.Count % PicksPerJoke != 0 ? MomentKind.Tick
             : _picked.Count % (2 * PicksPerJoke) == 0 ? MomentKind.Good
@@ -76,16 +80,26 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
     {
         if (guesses.Count > 0 && Speech.Readings(guesses[0], ["Tambola"]).FirstOrDefault(TambolaScore.IsQuestion) is { } question)
             return TambolaScore.Answer(question, _wins) is [var all] ? all : "Nothing was saved. Tap Winners to hear them all.";
-        if (TambolaScore.Write(guesses, out var missingName) is not { } win)
-            return missingName is null ? "I didn't hear a winner. Keep holding the button while you speak, then let go." : $"Who completed {missingName}? Say the name too.";
-        if (_wins.Contains(win))
-            return $"Already saved. {win}.";
-        if (_wins.Count == MostWins)
+        if (!guesses.Any(g => g.Any(char.IsLetterOrDigit)))
+            return "I didn't hear a winner. Keep holding the button while you speak, then let go.";
+
+        var read = Announcement.Read(guesses, _unfinished);
+        if (read.Question is { } missing)
+        {
+            _unfinished = read;
+            return missing;
+        }
+
+        _unfinished = null;
+        var wins = read.Wins.Except(_wins).ToArray();
+        if (wins.Length == 0)
+            return $"Already saved. {string.Join(". ", read.Wins)}.";
+        if (_wins.Count + wins.Length > MostWins)
             return "The list of winners is full. Remove one first.";
 
-        _wins.Add(win);
+        _wins.AddRange(wins);
         _moment = new(MomentKind.BigWin);
-        return $"Saved. {win}.";
+        return $"Saved. {string.Join(". ", wins)}.";
     }
 
     public string? RemoveWin(string win)

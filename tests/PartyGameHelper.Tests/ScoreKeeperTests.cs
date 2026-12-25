@@ -32,7 +32,7 @@ public class ScoreKeeperTests
     {
         var session = new TambolaSession();
         Assert.Equal("Who completed first row? Say the name too.", session.RecordWin(["completed first row"]));
-        Assert.Equal("Nothing was heard, so nothing was saved.", session.RecordWin([]));
+        Assert.Equal("I didn't hear a winner. Keep holding the button while you speak, then let go.", session.RecordWin([]));
         Assert.Empty(session.Wins);
     }
 

@@ -14,8 +14,8 @@
 @if (_pressed && Voice.IsDictating)
 {
     <div class="hold-note" role="status">
-        <strong>Listening</strong>
-        <span>@Prompt</span>
+        <strong>@Prompt</strong>
+        <span>@Example</span>
     </div>
 }
 
@@ -28,8 +28,11 @@
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    /// <summary>Shown while it listens.</summary>
-    [Parameter] public string Prompt { get; set; } = "";
+    /// <summary>Shown while it listens. Not spoken, because the app would talk over the person.</summary>
+    [Parameter, EditorRequired] public string Prompt { get; set; } = "";
+
+    /// <summary>What to do, shown below the prompt.</summary>
+    [Parameter] public string Example { get; set; } = "";
 
     /// <summary>How long to hold before it listens.</summary>
     [Parameter] public TimeSpan HoldFor { get; set; } = TimeSpan.FromSeconds(3);

@@ -135,7 +135,7 @@ goes back. Both also work on the TV.
 
 ## Winners
 
-Tap **Winners** to see and hear who won what. Hold it for 3 seconds, say "Seema completed first row" and let go, and the
+Tap **Winners** to see and hear who won what. Hold it for 3 seconds, keep holding while you say "Seema completed first row", then let go, and the
 win is saved as text with the session. No sound is kept. The usual prizes get one standard wording, so "2nd line" is
 saved as "second row". Anything else is saved in the words that were used. "Who won what", "who completed first row"
 and "what did Seema win" are answered out loud.

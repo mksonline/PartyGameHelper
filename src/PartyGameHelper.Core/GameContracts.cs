@@ -75,7 +75,10 @@ public interface IGameSession
     /// </summary>
     string? Hear(string words) => null;
 
-    /// <summary>Sentences for <see cref="Hear"/> and <see cref="Answer"/> to suggest to someone who has just turned on the microphone.</summary>
+    /// <summary>
+    /// What to suggest to someone who has just turned on the microphone, shown after "Say". Exact words go in quotes. Leave
+    /// out made-up names, because people read them out loud.
+    /// </summary>
     IReadOnlyList<string> Examples => [];
 
     /// <summary>
@@ -136,6 +139,21 @@ public interface IScoreKeeper
     /// <summary>Saves a win and returns the words to speak.</summary>
     /// <param name="guesses">What was announced. Recognizers are often unsure, so there can be several guesses, best first.</param>
     string RecordWin(IReadOnlyList<string> guesses);
+
+    /// <summary>True when the last announcement still needs a name or a prize. The next one can be just that.</summary>
+    bool IsWinUnfinished => false;
+
+    /// <summary>Drops the last announcement if it still needs something.</summary>
+    void ForgetUnfinishedWin() { }
+
+    /// <summary>True when who won or what was won isn't clear from the saved sentence.</summary>
+    bool IsUnfinished(string win) => false;
+
+    /// <summary>
+    /// Corrects the name or the prize of a win. Returns the words to speak, or null when the win isn't there. When the new
+    /// words aren't clear either, the reply asks for the missing part and the win stays as it was.
+    /// </summary>
+    string? CorrectWin(string win, string words) => null;
 
     /// <summary>Takes back a win and returns the words to speak, or null when it isn't there.</summary>
     string? RemoveWin(string win);

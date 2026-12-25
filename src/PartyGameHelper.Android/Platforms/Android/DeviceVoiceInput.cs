@@ -53,8 +53,8 @@ public sealed class DeviceVoiceInput : Java.Lang.Object, IVoiceInput, IRecogniti
         Close();
     });
 
-    public Task<Dictation> DictateAsync(CancellationToken release) => MainThread.InvokeOnMainThreadAsync(async () =>
-        await FindProblemAsync() is { } reason ? new Dictation([], reason) : await new DeviceDictation().TakeAsync(release));
+    public Task<Dictation> DictateAsync(CancellationToken release, Action<string> soFar) => MainThread.InvokeOnMainThreadAsync(async () =>
+        await FindProblemAsync() is { } reason ? new Dictation([], reason) : await new DeviceDictation(soFar).TakeAsync(release));
 
     private static async Task<VoiceProblem?> FindProblemAsync() =>
         !SpeechRecognizer.IsRecognitionAvailable(Platform.AppContext) ? VoiceProblem.NotSupported

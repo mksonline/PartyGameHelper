@@ -3,37 +3,55 @@ using PartyGameHelper.Core;
 namespace PartyGameHelper.Games.Tambola;
 
 /// <summary>
-/// Turns what the host announced into one standard sentence per win, such as "Seema completed first row",
-/// and answers questions about those sentences.
+/// Knows the prizes, and answers questions about the saved wins. <see cref="Announcement"/> writes those.
 /// </summary>
 public static class TambolaScore
 {
-    private const int LongestSentence = 120;
-
     /// <summary>The TV doesn't accept more than 200 letters at once.</summary>
     private const int LongestPart = 200;
+
+    /// <summary>What recognizers write for "row". Each one still needs a number.</summary>
+    internal static readonly string[] Rows = ["row", "line", "raw", "roe"];
+
+    internal static readonly string[] Columns = ["column", "columns", "colum", "coloumn"];
+
+    private static readonly string[][] Ordinals =
+    [
+        ["first", "1st", "1", "one"], ["second", "2nd", "2", "two"], ["third", "3rd", "3", "three"], ["fourth", "4th", "4", "four"], ["fifth", "5th", "5", "five"],
+        ["sixth", "6th", "6", "six"], ["seventh", "7th", "7", "seven"], ["eighth", "8th", "8", "eight"], ["ninth", "9th", "9", "nine"],
+    ];
 
     /// <summary>The usual prizes, with the ways people say them and recognizers write them.</summary>
     private static readonly (string Prize, string[][] Phrases)[] Prizes =
     [
         ("four corners", Pairs(["4", "four", "for"], ["corners", "corner"])),
-        ("first row", Pairs(["first", "1st", "top"], ["row", "line", "raw", "roe"])),
-        ("second row", Pairs(["second", "2nd", "middle"], ["row", "line", "raw", "roe"])),
-        ("third row", Pairs(["third", "3rd", "bottom", "last"], ["row", "line", "raw", "roe"])),
+        ("first row", [.. Pairs(["first", "1st", "top"], Rows), .. Pairs(Rows, ["1", "one"])]),
+        ("second row", [.. Pairs(["second", "2nd", "middle"], Rows), .. Pairs(Rows, ["2", "two"])]),
+        ("third row", [.. Pairs(["third", "3rd", "bottom", "last"], Rows), .. Pairs(Rows, ["3", "three"])]),
         ("early five", Pairs(["early", "first", "jaldi", "quick"], ["five", "5"])),
+        .. Ordinals.Select((words, i) => ($"{words[0]} column", (string[][])[.. Pairs(words[..2], Columns), .. Pairs(Columns, words[2..])])),
+        ("ninth column", Pairs(["last"], Columns)),
         ("second full house", Pairs(["second", "2nd"], ["full house", "fullhouse", "housefull", "house"])),
+        ("third full house", Pairs(["third", "3rd"], ["full house", "fullhouse", "housefull", "house"])),
         ("full house", [["first", "full", "house"], ["full", "house"], ["fullhouse"], ["house", "full"], ["housefull"], ["housie"]]),
     ];
 
-    /// <summary>Words between the name and the prize. Taken off both ends of the name.</summary>
-    private static readonly HashSet<string> Joining =
+    /// <summary>
+    /// Prizes that some houses add, and short forms of the usual ones. They only count in an announcement, because in a
+    /// question, such as "who won dinner", they may be about something else.
+    /// </summary>
+    private static readonly (string Prize, string[][] Phrases)[] OnlyAnnounced =
     [
-        "completed", "complete", "completes", "won", "wins", "win", "one", "got", "gets", "get", "finished", "finishes",
-        "claimed", "claims", "claim", "did", "done", "made", "makes", "takes", "took", "goes", "went", "has", "have", "had", "is", "was",
-        "just", "also", "the", "a", "all", "his", "her", "their", "by", "to", "for", "of", "and", "winner", "prize", "ticket",
+        ("four corners", [.. Pairs(["all", "full"], ["corners", "corner", "four corners", "4 corners"]), ["corners"], ["corner"]]),
+        .. new[]
+        {
+            "early seven", "lucky seven", "lucky five", "lucky star", "star", "pyramid", "temperature", "bulls eye", "bull's eye", "breakfast", "lunch", "dinner",
+            "king corner", "queen corner", "king's corner", "queen's corner", "center", "centre", "odd numbers", "even numbers", "bonus prize", "consolation prize",
+        }.Select(p => (p, Pairs([p], [""]))),
+        ("full house", [["house"]]),
     ];
 
-    private static readonly HashSet<string> Winning =
+    internal static readonly HashSet<string> Winning =
         ["won", "win", "wins", "winning", "completed", "complete", "got", "claimed", "finished", "done", "took", "taken", "gone", "bagged"];
 
     /// <summary>Said about much else too, so these only count next to a prize or the word "prize".</summary>
@@ -61,36 +79,6 @@ public static class TambolaScore
         "we", "our", "do", "let", "for", "with", "about", "there", "be", "how", "people", "players", "else", "till", "date", "today", "tonight", "currently", "body",
         "declare", "call", "shout", "recite", "reveal", "remind", "present", "announcement", "announcements", "lucky", "session", "round", "recorded", "saved", "most", "first",
     ];
-
-    /// <summary>Writes the win as a standard sentence, using the first guess that names a usual prize.</summary>
-    /// <param name="missingName">The prize, when one was heard without a winner.</param>
-    /// <returns>The sentence, or null when there is nothing to save.</returns>
-    public static string? Write(IReadOnlyList<string> guesses, out string? missingName)
-    {
-        missingName = null;
-        foreach (var guess in guesses)
-        {
-            var words = Split(guess);
-            if (FindPrize(words) is not { } found)
-                continue;
-
-            var before = Name(words[..found.Start]);
-            var after = Name(words[(found.Start + found.Length)..]);
-            if (before.Length == 0 && after.Length == 0)
-                missingName ??= found.Prize;
-            // With words on both sides, more than one win was announced, so keep them all as they were said.
-            else if (before.Length == 0 || after.Length == 0)
-            {
-                missingName = null;
-                return Shorten($"{before}{after} completed {found.Prize}");
-            }
-        }
-
-        // House prizes, such as "Raj won the lucky star", are kept in the words that were used.
-        return missingName is null && guesses.Select(g => string.Join(' ', Split(g))).FirstOrDefault(g => g.Length > 0) is { } said
-            ? Shorten(Capital(said))
-            : null;
-    }
 
     /// <summary>True for a question such as "who won", which must not be saved as a win.</summary>
     public static bool IsQuestion(string words) => Answer(words, []) is not null;
@@ -186,11 +174,11 @@ public static class TambolaScore
     }
 
     /// <summary>The prize that is mentioned first.</summary>
-    private static (string Prize, int Start, int Length)? FindPrize(string[] words)
+    internal static (string Prize, int Start, int Length)? FindPrize(string[] words, bool announced = false)
     {
         for (var start = 0; start < words.Length; start++)
         {
-            foreach (var (prize, phrases) in Prizes)
+            foreach (var (prize, phrases) in announced ? [.. OnlyAnnounced, .. Prizes] : Prizes)
             {
                 foreach (var phrase in phrases)
                 {
@@ -203,26 +191,12 @@ public static class TambolaScore
         return null;
     }
 
-    private static string Name(string[] words)
-    {
-        bool Joins(string word) => Joining.Contains(word.ToLowerInvariant());
-        var name = words.SkipWhile(Joins).Reverse().SkipWhile(Joins).Reverse().ToArray();
-        // "Raj's got the full house" is about Raj.
-        if (name.Length > 0 && (name[^1].EndsWith("'s") || name[^1].EndsWith("’s")) && name[^1].Length > 2)
-            name[^1] = name[^1][..^2];
-        return string.Join(' ', name.Select(w => w.Equals("and", StringComparison.OrdinalIgnoreCase) ? "and" : Capital(w)));
-    }
-
     /// <summary>Words without the punctuation around them. Names such as O'Brien stay whole.</summary>
-    private static string[] Split(string text) => text
+    internal static string[] Split(string text) => text
         .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
         .Select(w => w.Trim(',', '.', '!', '?', ';', ':', '"', '“', '”'))
         .Where(w => w.Length > 0)
         .ToArray();
 
-    private static string Capital(string text) => char.ToUpperInvariant(text[0]) + text[1..];
-
-    private static string Shorten(string text) => text.Length <= LongestSentence ? text : text[..LongestSentence].TrimEnd();
-
-    private static string[][] Pairs(string[] first, string[] second) => [.. first.SelectMany(a => second.Select(b => new[] { a }.Concat(b.Split(' ')).ToArray()))];
+    private static string[][] Pairs(string[] first, string[] second) => [.. first.SelectMany(a => second.Select(b => $"{a} {b}".Split(' ', StringSplitOptions.RemoveEmptyEntries)))];
 }

@@ -10,7 +10,7 @@ namespace PartyGameHelper.Android;
 /// Takes down what is said while a button is held. Android ends a sentence at a pause, so this starts
 /// again until the button is let go. Use each one once, on the main thread.
 /// </summary>
-internal sealed class DeviceDictation : Java.Lang.Object, IRecognitionListener
+internal sealed class DeviceDictation(Action<string> soFar) : Java.Lang.Object, IRecognitionListener
 {
     private const int FailuresAllowed = 3;
     private static readonly TimeSpan LongestWaitForWords = TimeSpan.FromSeconds(3);
@@ -94,12 +94,17 @@ internal sealed class DeviceDictation : Java.Lang.Object, IRecognitionListener
         _done.TrySetResult(new(_said.Count == 1 ? _said[0] : _said.Count == 0 ? [] : [string.Join(' ', _said.Select(part => part[0]))], problem));
     }
 
+    private void TellSoFar() => soFar(string.Join(' ', _said.Select(part => part[0]).Append(_unsure).OfType<string>()));
+
     private static IList<string>? Words(Bundle? results) => results?.GetStringArrayList(SpeechRecognizer.ResultsRecognition);
 
     void IRecognitionListener.OnPartialResults(Bundle? partialResults)
     {
         if (Words(partialResults) is { Count: > 0 } words && words[0].Length > 0)
+        {
             _unsure = words[0];
+            TellSoFar();
+        }
     }
 
     void IRecognitionListener.OnResults(Bundle? results)
@@ -109,6 +114,7 @@ internal sealed class DeviceDictation : Java.Lang.Object, IRecognitionListener
         {
             _unsure = null;
             _said.Add([.. words]);
+            TellSoFar();
         }
 
         _ = CarryOnAsync();

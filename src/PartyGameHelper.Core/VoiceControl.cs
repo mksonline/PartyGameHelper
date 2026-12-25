@@ -33,7 +33,8 @@ public interface IVoiceInput
     /// Takes down everything said until <paramref name="release"/> is cancelled, across any pauses.
     /// Only the words come back. No recording is kept.
     /// </summary>
-    Task<Dictation> DictateAsync(CancellationToken release);
+    /// <param name="soFar">Told everything understood so far, each time that changes.</param>
+    Task<Dictation> DictateAsync(CancellationToken release, Action<string> soFar);
 }
 
 /// <param name="Guesses">What was said, best guess first. Empty when nothing was heard.</param>
@@ -100,13 +101,16 @@ public sealed class VoiceControl : IVoiceListener, IDisposable
     /// <summary>True from the start of <see cref="DictateAsync"/> until its words are known.</summary>
     public bool IsDictating { get; private set; }
 
+    /// <summary>What <see cref="DictateAsync"/> has understood so far. It can still change. Blank at other times.</summary>
+    public string DictatedSoFar { get; private set; } = "";
+
     /// <summary>Why listening stopped, or null.</summary>
     public VoiceProblem? Problem { get; private set; }
 
     /// <summary>The last thing heard since listening was turned on.</summary>
     public HeardWords? LastHeard { get; private set; }
 
-    /// <summary>Raised when <see cref="IsOn"/>, <see cref="IsDictating"/> or <see cref="Problem"/> changes.</summary>
+    /// <summary>Raised when <see cref="IsOn"/>, <see cref="IsDictating"/>, <see cref="DictatedSoFar"/> or <see cref="Problem"/> changes.</summary>
     public event Action? Changed;
 
     /// <summary>Raised after words were heard and any command in them has run.</summary>
@@ -138,7 +142,7 @@ public sealed class VoiceControl : IVoiceListener, IDisposable
         {
             await _host.HushAsync();
             await UpdateMicrophoneAsync();
-            var dictation = await _input.DictateAsync(release);
+            var dictation = await _input.DictateAsync(release, ShowSoFar);
             Problem = dictation.Problem;
             return dictation.Guesses;
         }
@@ -150,9 +154,19 @@ public sealed class VoiceControl : IVoiceListener, IDisposable
         finally
         {
             IsDictating = false;
+            DictatedSoFar = "";
             Changed?.Invoke();
             await UpdateMicrophoneAsync();
         }
+    }
+
+    private void ShowSoFar(string words)
+    {
+        if (!IsDictating || words == DictatedSoFar)
+            return;
+
+        DictatedSoFar = words;
+        Changed?.Invoke();
     }
 
     void IVoiceListener.SpeechStarted() => _personSpeaking = true;

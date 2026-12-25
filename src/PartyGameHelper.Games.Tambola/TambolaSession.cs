@@ -30,6 +30,9 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
     private readonly List<string> _wins;
     private Moment? _moment;
 
+    /// <summary>The last announcement, while its name or prize is still missing. The next number drops it.</summary>
+    private Announcement? _unfinished;
+
     public TambolaSession() : this([], []) { }
 
     private TambolaSession(List<int> picked, List<string> wins) => (_picked, _wins) = (picked, wins);
@@ -58,6 +61,7 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
         var left = Enumerable.Range(1, Highest).Except(_picked).ToArray();
         var number = left[RandomNumberGenerator.GetInt32(left.Length)];
         _picked.Add(number);
+        _unfinished = null;
         _moment = new(IsOver ? MomentKind.Finale
             : _picked.Count % PicksPerJoke != 0 ? MomentKind.Tick
             : _picked.Count % (2 * PicksPerJoke) == 0 ? MomentKind.Good
@@ -76,16 +80,57 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
     {
         if (guesses.Count > 0 && Speech.Readings(guesses[0], ["Tambola"]).FirstOrDefault(TambolaScore.IsQuestion) is { } question)
             return TambolaScore.Answer(question, _wins) is [var all] ? all : "Nothing was saved. Tap Winners to hear them all.";
-        if (TambolaScore.Write(guesses, out var missingName) is not { } win)
-            return missingName is null ? "Nothing was heard, so nothing was saved." : $"Who completed {missingName}? Say the name too.";
-        if (_wins.Contains(win))
-            return $"Already saved. {win}.";
-        if (_wins.Count == MostWins)
+        if (!guesses.Any(g => g.Any(char.IsLetterOrDigit)))
+            return "I didn't hear a winner. Keep holding the button while you speak, then let go.";
+
+        var read = Announcement.Read(guesses, _unfinished, [.. _wins.Where(w => !IsUnfinished(w)).Select(Announcement.NameOf)]);
+        if (read.Question is { } missing)
+        {
+            _unfinished = read;
+            return missing;
+        }
+
+        _unfinished = null;
+        var wins = read.Wins.Except(_wins).ToArray();
+        if (wins.Length == 0)
+            return $"Already saved. {string.Join(". ", read.Wins)}.";
+        if (_wins.Count + wins.Length > MostWins)
             return "The list of winners is full. Remove one first.";
 
-        _wins.Add(win);
+        // "Raj completed", from before a prize was needed, is now known to be about this win.
+        foreach (var name in wins.Select(Announcement.NameOf))
+        {
+            if (_wins.FindIndex(w => IsUnfinished(w) && Announcement.Read([w]).Name == name) is >= 0 and var old)
+                _wins.RemoveAt(old);
+        }
+
+        _wins.AddRange(wins);
         _moment = new(MomentKind.BigWin);
-        return $"Saved. {win}.";
+        return $"Saved. {string.Join(". ", wins)}.";
+    }
+
+    public bool IsWinUnfinished => _unfinished is not null;
+
+    public void ForgetUnfinishedWin() => _unfinished = null;
+
+    public bool IsUnfinished(string win) => Announcement.Read([win]).Question is not null;
+
+    public string? CorrectWin(string win, string words)
+    {
+        var at = _wins.IndexOf(win);
+        if (at < 0)
+            return null;
+
+        var read = Announcement.Read([words], IsUnfinished(win) ? Announcement.Read([win]) : null);
+        if (read.Question is not null)
+            return "I need a name and a prize, so nothing was changed.";
+        var others = _wins.Where((_, i) => i != at);
+        if (read.Wins.All(w => others.Contains(w)))
+            return $"Already saved. {string.Join(". ", read.Wins)}.";
+
+        _wins.RemoveAt(at);
+        _wins.InsertRange(at, read.Wins.Except(_wins));
+        return $"Changed. {string.Join(". ", read.Wins)}.";
     }
 
     public string? RemoveWin(string win)
@@ -103,7 +148,7 @@ public sealed class TambolaSession : IGameSession, IScoreKeeper
         if (IsOver && PhraseMatcher.Match(question, [], [PickNext]) is not null)
             return TambolaAnswers.NoneLeft;
 
-        if (TambolaScore.Answer(question, _wins) is not { } winners)
+        if (TambolaScore.Answer(question, [.. _wins.Select(w => IsUnfinished(w) ? $"{w}, but the prize isn't clear" : w)]) is not { } winners)
             return TambolaAnswers.To(question, _picked);
 
         if (_wins.Count > 0)

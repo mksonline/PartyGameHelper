@@ -273,6 +273,8 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     public Task<string?> RecordWinAsync(IReadOnlyList<string> guesses) =>
         ChangeAsync(session => (session as IScoreKeeper)?.RecordWin(guesses));
 
+    public Task<string?> CorrectWinAsync(string win, string words) => ChangeAsync(session => (session as IScoreKeeper)?.CorrectWin(win, words));
+
     public Task<string?> RemoveWinAsync(string win) => ChangeAsync(session => (session as IScoreKeeper)?.RemoveWin(win));
 
     /// <summary>

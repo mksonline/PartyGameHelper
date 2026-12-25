@@ -91,8 +91,8 @@ public sealed class ScoreBoardSession : IGameSession
     public string ResetWarning => "This clears all the scores, and they can't be brought back. The players stay.";
 
     public IReadOnlyList<string> Examples => _players.Count == 0
-        ? ["add player Manish", "add player Seema"]
-        : [$"{_players[0].Name}, round {Rounds}, 5", "who is winning"];
+        ? ["“Add player” and the name"]
+        : ["a player's name and the score", "“Who is winning”"];
 
     public IGameSession AfterReset() => new ScoreBoardSession([.. _players.Select(p => p with { Scores = [null] })], 1);
 

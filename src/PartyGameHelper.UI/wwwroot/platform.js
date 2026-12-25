@@ -65,7 +65,8 @@ window.partyGameHelper = {
     },
 
     // Takes down what is said while a button is held. Resolves with the words after finishDictating.
-    dictate() {
+    // Until then it reports what it has understood so far.
+    dictate(page) {
         this.stopListening();
         const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!Recognition) return Promise.resolve({ guesses: [], problem: 'NotSupported' });
@@ -105,6 +106,8 @@ window.partyGameHelper = {
                     if (e.results[i].isFinal) said.push(guesses);
                     else unsure = `${unsure} ${guesses[0]}`.trim();
                 }
+                if (!finished)
+                    page.invokeMethodAsync('DictatedSoFar', [...said.map(part => part[0]), unsure].join(' ').trim());
             };
             ears.onerror = e => {
                 if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture')
@@ -166,7 +169,7 @@ window.partyGameHelper = {
     },
     // Closes the dialog on top, as a tap outside it does. Returns false when there is none.
     closeSheet() {
-        const sheet = [...document.querySelectorAll('.sheet-back')].pop();
+        const sheet = [...document.querySelectorAll('.sheet-back, .entry-close')].pop();
         sheet?.click();
         return !!sheet;
     },

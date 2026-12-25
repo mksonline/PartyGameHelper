@@ -105,6 +105,7 @@ understood, add it there first.
 - The microphone is closed until it is turned on, and while the app is speaking.
 - Sentences that arrive together, such as "Prasun 5" and "Seema 6", are answered one after the other. The same command
   repeated runs once.
+- A spoken score shows at once, but its reply waits about a second, so that the next score can follow after a pause.
 - The phone's or browser's own speech service turns speech into words, and may send the sound over the internet to do it.
 - Browsers only open the microphone on an `https` address or on `localhost`, so voice does not work on a phone that
   opens the `http://192.168...` address above.

@@ -1,4 +1,5 @@
 using PartyGameHelper.Core;
+using PartyGameHelper.Games.ScoreBoard;
 using PartyGameHelper.Games.Tambola;
 
 namespace PartyGameHelper.Tests;
@@ -143,6 +144,53 @@ public class VoiceControlTests
         await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(5));
         await UntilSpoken(before + 2);
         Assert.Contains("89", _announcer.Spoken[^1]);
+    }
+
+    [Fact]
+    public async Task Scores_said_with_a_pause_are_all_saved_and_the_first_shows_at_once()
+    {
+        var (host, voice) = await ScoresAsync();
+        using var _ = voice;
+        var first = _microphone.Say("Prasun 5");
+        Assert.Equal("1\nPrasun|5\nSeema|", Scores(host));
+        Assert.Empty(_announcer.Spoken);
+        Assert.True(_microphone.Open);
+
+        // Seema's score takes longer to say than the pause.
+        await Task.Delay(100);
+        _microphone.Listener!.SpeechStarted();
+        await Task.Delay(400);
+        Assert.Empty(_announcer.Spoken);
+        await _microphone.Say("Seema 6");
+        await UntilSpoken(1);
+        Assert.False(_microphone.Open);
+        _announcer.Finish();
+        await UntilSpoken(2);
+        await first.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("1\nPrasun|5\nSeema|6", Scores(host));
+    }
+
+    [Fact]
+    public async Task A_button_pressed_before_the_reply_has_its_own_reply()
+    {
+        var (host, voice) = await ScoresAsync();
+        using var _ = voice;
+        var heard = _microphone.Say("Prasun 5");
+        await host.RunAsync("next-round");
+        await heard.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Contains("Round 2", Assert.Single(_announcer.Spoken));
+        Assert.Equal("2\nPrasun|5,\nSeema|,", Scores(host));
+    }
+
+    [Fact]
+    public async Task Noise_does_not_hold_up_the_reply_for_long()
+    {
+        var (_, voice) = await ScoresAsync();
+        using var _ = voice;
+        var heard = _microphone.Say("Prasun 5");
+        _microphone.Listener!.SpeechStarted();
+        await heard.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.Single(_announcer.Spoken);
     }
 
     [Fact]
@@ -375,6 +423,24 @@ public class VoiceControlTests
         for (var i = 0; i < 100 && _announcer.Spoken.Count < count; i++)
             await Task.Delay(20);
         Assert.Equal(count, _announcer.Spoken.Count);
+    }
+
+    private async Task<(GameHost Host, VoiceControl Voice)> ScoresAsync()
+    {
+        var host = new GameHost([new ScoreBoardGame()], _store, _announcer) { Muted = true };
+        var voice = new VoiceControl(host, _microphone) { PauseBeforeReply = TimeSpan.FromMilliseconds(250) };
+        await host.RunAsync("start-new");
+        await host.HearAsync("add Prasun and Seema");
+        host.Muted = false;
+        await voice.SetAsync(true);
+        return (host, voice);
+    }
+
+    /// <summary>Without the characters, which are given out by chance.</summary>
+    private static string Scores(GameHost host)
+    {
+        var board = (ScoreBoardSession)host.Session!;
+        return $"{board.Rounds}\n{string.Join('\n', board.Players.Select(p => $"{p.Name}|{string.Join(',', p.Scores)}"))}";
     }
 
     private async Task StartAsync()

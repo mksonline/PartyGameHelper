@@ -31,6 +31,7 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     private readonly CartoonCast _cast = new();
     private int _speaking;
     private bool _screenSpeaks;
+    private int _changes;
 
     public IReadOnlyList<IGame> Games { get; } = games.ToList();
 
@@ -71,6 +72,12 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     /// Awaited between the parts of a long answer. Voice listening uses it to give the person time to say "stop".
     /// </summary>
     public Func<CancellationToken, Task>? BetweenParts { get; set; }
+
+    /// <summary>
+    /// Awaited after a spoken change, such as a score, has been saved and before the reply. Voice listening uses it to hear
+    /// what the person says next. Returns false for no reply.
+    /// </summary>
+    public Func<Task<bool>>? BeforeReply { get; set; }
 
     /// <summary>True for no sound. While the app is in use, change it with <see cref="SetMutedAsync"/>.</summary>
     public bool Muted { get; set; }
@@ -190,7 +197,7 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
 
         foreach (var reading in readings)
         {
-            if (Session is not null && await ChangeAsync(session => session.Hear(reading)) is not null)
+            if (Session is not null && await ChangeAsync(session => session.Hear(reading), BeforeReply) is not null)
                 return new(CommandResult.Done);
             if (Session?.Answer(reading) is not { Count: > 0 } answer)
                 continue;
@@ -222,6 +229,7 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
 
             // Asking for anything else drops the question, so a late "yes" can't answer it.
             StopReading();
+            _changes++;
             var asked = Asking;
             Asking = null;
 
@@ -272,8 +280,11 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
     /// speaks like a command does.
     /// </summary>
     /// <param name="change">Returns the words to speak, or null when it changed nothing.</param>
-    public async Task<string?> ChangeAsync(Func<IGameSession, string?> change)
+    public Task<string?> ChangeAsync(Func<IGameSession, string?> change) => ChangeAsync(change, null);
+
+    private async Task<string?> ChangeAsync(Func<IGameSession, string?> change, Func<Task<bool>>? beforeReply)
     {
+        int mine;
         string? announcement;
         Moment? moment;
         await _oneAtATime.WaitAsync();
@@ -285,6 +296,7 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
             moment = Session.TakeMoment();
             StopReading();
             Asking = null;
+            mine = ++_changes;
             await SaveAsync(Session);
         }
         finally
@@ -293,7 +305,9 @@ public sealed class GameHost(IEnumerable<IGame> games, ISessionStore store, IAnn
         }
 
         Changed?.Invoke();
-        await PresentAsync(announcement, moment);
+        // A button pressed in the meantime has its own reply, and this one would cut it off.
+        var reply = beforeReply is null || Muted || (await beforeReply() && mine == _changes);
+        await PresentAsync(reply ? announcement : null, reply ? moment : null);
         return announcement;
     }
 

@@ -32,7 +32,7 @@ public sealed record Announcement(IReadOnlyList<string> Wins, string? Name = nul
         "he", "she", "it", "they", "we", "you", "i", "me", "my", "your", "this", "that", "these", "those", "who", "what", "which", "where", "when", "why", "how",
         "someone", "somebody", "anyone", "anybody", "nobody", "everyone", "everybody", "nothing", "something", "not", "no", "number", "numbers", "next",
         "row", "rows", "line", "lines", "raw", "roe", "column", "columns", "corner", "corners", "house", "prize", "prizes", "winner", "winners",
-        "hello", "hi", "thanks", "thank", "can", "will", "do", "does", "think", "said", "say", "is", "are", "was", "were", "has", "have", "the",
+        "very", "whole", "call", "full", "all", "hello", "hi", "thanks", "thank", "can", "will", "do", "does", "think", "said", "say", "is", "are", "was", "were", "has", "have", "the",
     ];
 
     private static readonly Announcement Unclear = new([]);
@@ -48,14 +48,17 @@ public sealed record Announcement(IReadOnlyList<string> Wins, string? Name = nul
         _ => "I need a name and a prize, so nothing was saved. Hold Winners and say both.",
     };
 
-    /// <summary>Reads what was said, using the first guess that has a name and a prize.</summary>
+    /// <summary>Reads what was said, using the first guess that has a name and a prize, unless the best guess has no name.</summary>
     /// <param name="known">The names in the saved wins. A guess with one of these is more likely right than a new spelling.</param>
     /// <param name="before">What was understood the last time, when a part was missing. The words can be just that part.</param>
     public static Announcement Read(IReadOnlyList<string> guesses, Announcement? before = null, IReadOnlyCollection<string>? known = null)
     {
         var read = guesses.Select(g => (Words: TambolaScore.Split(g), Read: Read(TambolaScore.Split(g)))).ToArray();
         var complete = read.Select(r => r.Read).Where(r => r.Wins.Count > 0).ToArray();
-        if (complete.Length > 0)
+        // When the best guess is only a prize, the others are other spellings of it: "whole house" for "full house". Their
+        // names are made up.
+        var noName = read.Select(r => r.Read).FirstOrDefault(r => r != Unclear)?.Prize is not null;
+        if (complete.Length > 0 && !noName)
             return complete.FirstOrDefault(r => known is not null && r.Wins.All(w => known.Contains(NameOf(w)))) ?? complete[0];
 
         if (before is not null)

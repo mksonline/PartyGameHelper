@@ -134,6 +134,20 @@ public class ScoreKeeperTests
     }
 
     [Fact]
+    public void A_worse_guess_never_makes_up_the_missing_name()
+    {
+        string[] house = ["Full House", "whole house", "call house", "Paul house"];
+        var session = new TambolaSession();
+        Assert.Equal("Who completed full house? Hold Winners and say the name.", session.RecordWin(house));
+        session.RecordWin(["Mary"]);
+        session.RecordWin(["Seema completed"]);
+        session.RecordWin(["second full house", "Paul second full house"]);
+        Assert.Equal(["Mary completed full house", "Seema completed second full house"], session.Wins);
+
+        Assert.StartsWith("Who completed four corners?", session.RecordWin(["very completed the four corners"]));
+    }
+
+    [Fact]
     public void A_guess_with_a_name_that_has_won_before_is_preferred()
     {
         var session = new TambolaSession();
